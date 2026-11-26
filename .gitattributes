@@ -1,0 +1,3 @@
+# Unix line endings: these run on the car's Linux head unit.
+* text=auto eol=lf
+*.png binary

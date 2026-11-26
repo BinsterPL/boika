@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 BinsterPL
+/**
+ * control - the app's client of the badge service's control socket
+ * (/dev/shm/boika-badge/ctl.sock). One JSON object per line, reconnecting
+ * every second while the page is open; the service keeps running when the
+ * app closes it.
+ *
+ *   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
+ *                    | {"cmd":"preview"}
+ *   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N}
+ *
+ * The reconnecting socket follows LineSocket in Brusk-eng/carplay-map-cluster
+ * (app/carplay_map_toggle/src/control.js, GPL-3.0-or-later).
+ */
+'use strict';
+
+const EventEmitter = require('events');
+const net = require('net');
+
+const CTL_PATH = '/dev/shm/boika-badge/ctl.sock';
+const RETRY_MS = 1000;
+
+const MODE_LABELS = {
+    always: 'Zawsze widoczny',
+    start: 'Tylko po starcie',
+    off: 'Wyłączony'
+};
+
+class BadgeControl extends EventEmitter {
+    /* options: ctlPath, retryMs, log ({info, warn}). Emits 'change'. */
+    constructor(options) {
+        super();
+        const o = options || {};
+        this.path = o.ctlPath || CTL_PATH;
+        this.retryMs = o.retryMs || RETRY_MS;
+        this._log = o.log || { info() {}, warn() {} };
+        this.status = null;
+        this.link = 'down';
+        this._open = false;
+        this._socket = null;
+        this._buf = '';
+        this._timer = null;
+    }
+
+    open() {
+        if (!this._open) {
+            this._open = true;
+            this._connect();
+        }
+    }
+
+    close() {
+        this._open = false;
+        clearTimeout(this._timer);
+        this._timer = null;
+        if (this._socket) {
+            this._socket.end();
+            this._socket = null;
+        }
+        this.link = 'down';
+        this.status = null;
+        this.emit('change');
+    }
+
+    connected() {
+        return this.link === 'up';
+    }
+
+    setMode(mode) {
+        this._send({ cmd: 'mode', mode: mode });
+    }
+
+    preview() {
+        this._send({ cmd: 'preview' });
+    }
+
+    mode() {
+        return this.status ? this.status.mode : null;
+    }
+
+    statusText() {
+        if (!this.connected()) {
+            return this.link === 'down' ? 'Łączenie…' : 'Usługa BOIKA nie działa';
+        }
+        const s = this.status;
+        if (!s) {
+            return 'Łączenie…';
+        }
+        const label = MODE_LABELS[s.mode] || s.mode;
+        const extra = s.mode === 'start' ? ` (${s.startSeconds} s)` : '';
+        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}`;
+    }
+
+    _send(obj) {
+        if (this._socket && this.link === 'up') {
+            this._socket.write(JSON.stringify(obj) + '\n');
+        }
+    }
+
+    _connect() {
+        if (!this._open || this._socket) {
+            return;
+        }
+        const socket = net.connect(this.path);
+        this._socket = socket;
+        this._buf = '';
+        socket.setEncoding('utf8');
+        socket.on('connect', () => {
+            if (this._socket !== socket) {
+                return;
+            }
+            this._log.info(`connected to ${this.path}`);
+            this.link = 'up';
+            this.status = null;
+            this.emit('change');
+        });
+        socket.on('data', (chunk) => {
+            if (this._socket === socket) {
+                this._onData(chunk);
+            }
+        });
+        socket.on('error', (err) => {
+            if (this._socket === socket) {
+                this.link = 'failed';
+                this._log.warn(`${this.path}: ${(err && err.code) || err}`);
+            }
+        });
+        socket.on('close', () => {
+            if (this._socket !== socket) {
+                return;
+            }
+            this._socket = null;
+            if (this.link === 'up') {
+                this.link = 'failed';
+            }
+            this.status = null;
+            this.emit('change');
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                this._connect();
+            }, this.retryMs);
+        });
+    }
+
+    _onData(chunk) {
+        this._buf += chunk;
+        let nl;
+        while ((nl = this._buf.indexOf('\n')) >= 0) {
+            const line = this._buf.slice(0, nl).trim();
+            this._buf = this._buf.slice(nl + 1);
+            if (!line) {
+                continue;
+            }
+            let msg = null;
+            try {
+                msg = JSON.parse(line);
+            } catch (e) {
+                this._log.warn(`bad line from ${this.path}`);
+            }
+            if (msg && msg.ev === 'status') {
+                this.status = msg;
+                this.emit('change');
+            }
+        }
+    }
+}
+
+module.exports = { BadgeControl, CTL_PATH, MODE_LABELS };

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "boika_badge_app",
+  "version": "1.0.0",
+  "tree": "boika_badge_app@1.0.0",
+  "modules": [
+    "src/app.js",
+    "src/control.js"
+  ],
+  "sdk": [
+    "oap-sdk/src/core/OnlineApp.js",
+    "oap-sdk/src/logging/logging"
+  ]
+}
