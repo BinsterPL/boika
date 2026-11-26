@@ -234,6 +234,25 @@ function apply(atStart) {
 // first reading is already warm; off while switched off.
 const warm = { phase: warmEnabled ? 'wait' : 'off', oil: null, coolant: null, drawn: null, shownTemp: null };
 let readyTimer = null;
+let temps = null;            // engine.watch(), set at start
+let panel = null;            // the cluster's panel slot: { state, reason }, from cluster-render
+const POLL_SLOW_MS = 15000;
+
+/* Reads the temperature often while the bar is up or the app is open. */
+function updatePoll() {
+    if (!temps) return;
+    const busy = warm.phase === 'wait' || warm.phase === 'warming' || warm.phase === 'ready' || clients.length > 0;
+    temps.setPoll(busy ? engine.POLL_FAST_MS : POLL_SLOW_MS);
+}
+
+function showReady() {
+    warm.phase = 'ready';
+    warmDraw({ ready: true });
+    cr.set(warmLayer, { visible: true });
+    clearTimeout(readyTimer);
+    readyTimer = setTimeout(function () { warmHide('done'); }, READY_MS);
+    broadcast();
+}
 
 function warmReading() {
     if (warm.oil !== null) return { label: 'OLEJ', temp: warm.oil };
@@ -275,10 +294,7 @@ function warmStep() {
     }
     if (r.temp >= WARM_TH) {
         log('silnik gotowy (' + r.label + ' ' + r.temp + ' C)');
-        warm.phase = 'ready';
-        warmDraw({ ready: true });
-        readyTimer = setTimeout(function () { warmHide('done'); }, READY_MS);
-        broadcast();
+        showReady();
     } else {
         warmDraw({ label: r.label, temp: Math.round(r.temp), threshold: WARM_TH });
     }
@@ -305,6 +321,13 @@ function setWarmup(on) {
     } else if (warm.phase === 'off') {
         warm.phase = 'wait';
         warm.drawn = null;
+        const r = warmReading();
+        if (r && r.temp >= WARM_TH) {
+            // Already warm: show "ready" for a moment, so the switch visibly works.
+            log('pasek wlaczony na cieplym silniku (' + r.label + ' ' + r.temp + ' C), potwierdzenie');
+            showReady();
+            return;
+        }
         broadcast();
         warmStep();
     }
@@ -316,7 +339,8 @@ const clients = [];
 function status() {
     return {
         ev: 'status', mode: mode, shown: shown, startSeconds: startSeconds,
-        warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant
+        warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
+        panel: panel
     };
 }
 
@@ -326,6 +350,7 @@ function send(sock, obj) {
 
 function broadcast() {
     clients.forEach(function (c) { send(c, status()); });
+    updatePoll();
 }
 
 function onCommand(m) {
@@ -357,10 +382,12 @@ function startControl(sockPath) {
     try { fs.unlinkSync(sockPath); } catch (e) { /* none */ }
     const srv = net.createServer(function (sock) {
         clients.push(sock);
+        updatePoll();
         sock.on('error', function () {});
         sock.on('close', function () {
             const i = clients.indexOf(sock);
             if (i >= 0) clients.splice(i, 1);
+            updatePoll();
         });
         let buf = '';
         sock.on('data', function (d) {
@@ -413,13 +440,20 @@ cr.on('layer', function (ref, state, reason) {
 cr.on('target', function (name, state, holder, reason) {
     log('cel ' + name + ': ' + state + (holder && holder !== 'none' ? ' (trzyma ' + holder + ')' : '') +
         (reason ? ' (' + reason + ')' : ''));
+    if (name === 'panel') {
+        // Shown to the app, so a badge or bar the cluster hides (a warning, a
+        // door open) can be told apart from a fault without a shell.
+        panel = { state: state, reason: reason || null };
+        broadcast();
+    }
 });
 cr.on('refused', function (op, ref, reason) { log('ODMOWA ' + op + (reason ? ': ' + reason : '')); });
 cr.on('error', function (e) { log('blad: ' + (e && e.message ? e.message : e)); });
 
 const control = startControl(arg('ctl') || '/dev/shm/boika-badge/ctl.sock');
 cr.connect();
-const temps = engine.watch(onTemps, log);
+temps = engine.watch(onTemps, log);
+updatePoll();
 
 function stop() {
     clearTimers();

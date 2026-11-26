@@ -38,8 +38,15 @@ jest już ciepły, pasek się nie pokazuje. Jeśli auto nie podaje temperatury o
 pasek używa temperatury płynu („PŁYN”).
 
 Temperatura jest czytana z sygnałów auta (`de.bmw.infotainment.vehicle.CDS`,
-`statusEngineTemperature`) tylko do odczytu, niczego w aucie nie zmienia. Jeśli
-głowica jej nie udostępni, napis BOIKA działa dalej normalnie, tylko bez paska.
+`statusEngineTemperature`) tylko do odczytu, niczego w aucie nie zmienia. Nie każde
+auto samo wysyła zmiany tego sygnału, więc usługa dopytuje o niego co 3 s (podczas
+grzania i przy otwartym kafelku) albo co 15 s. Jeśli głowica go nie udostępni, napis
+BOIKA działa dalej normalnie, tylko bez paska.
+
+Po włączeniu wskaźnika na ciepłym silniku na chwilę pojawia się „SILNIK GOTOWY ✓”.
+
+Gdy zegary akurat nie pokazują napisu (np. przy ostrzeżeniu albo otwartych drzwiach
+same chowają takie warstwy), w kafelku widać „zegary: zajęte”.
 
 **Uwaga:** dopóki napis jest na ekranie, zegary chowają fabryczny widżet multimediów
 (tak działa warstwa `panel` w cluster-render). W trybie „Tylko po starcie” widżet wraca,

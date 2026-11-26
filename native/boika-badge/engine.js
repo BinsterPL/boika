@@ -9,7 +9,9 @@
 // field names and scaling follow that repo's car_vitals app.
 //
 // watch(onTemps, log) calls onTemps({ oil, coolant }) in degrees C (null when
-// the car sends none) on every change, and returns { stop() }.
+// the car sends none) on every notification and every read, and returns
+// { stop(), setPoll(ms) }. The field is read every 3 s by default as well,
+// since not every car notifies it.
 'use strict';
 
 const fs = require('fs');
@@ -22,6 +24,7 @@ const IFACE = 'de.bmw.infotainment.vehicle.CDS';
 const FIELD = 'statusEngineTemperature';
 const INVALID = 255;
 const OFFSET = -48;          // BMW's scaling: raw - 48 = degrees C
+const POLL_FAST_MS = 3000;
 
 /* BMW's generator, from a local copy next to this file (tests) or from the firmware. */
 function loadGenerator() {
@@ -65,10 +68,24 @@ function degrees(raw) {
 function watch(onTemps, log) {
     let proxy = null;
     let stopped = false;
+    let pollMs = POLL_FAST_MS;
+    let pollTimer = null;
+    let notified = false;
     const handle = function (v) {
         const s = v && typeof v === 'object' && v[FIELD] && typeof v[FIELD] === 'object' ? v[FIELD] : v;
         if (!s || typeof s !== 'object' || stopped) return;
-        onTemps({ oil: degrees(s.temperatureEngineOilDrive), coolant: degrees(s.temperatureEngineDrive) });
+        try {
+            onTemps({ oil: degrees(s.temperatureEngineOilDrive), coolant: degrees(s.temperatureEngineDrive) });
+        } catch (e) {
+            log('temperatura silnika: ' + e.message);
+        }
+    };
+    const onNotify = function (v) {
+        if (!notified) {
+            notified = true;
+            log('temperatura silnika: auto samo wysyla zmiany');
+        }
+        handle(v);
     };
     let someip;
     let cfg;
@@ -77,27 +94,46 @@ function watch(onTemps, log) {
         cfg = cdsConfig();
     } catch (e) {
         log('temperatura silnika niedostepna: ' + e.message);
-        return { stop: function () {} };
+        return { stop: function () {}, setPoll: function () {} };
     }
+    // Some cars never notify this field (the value only comes on a read), so
+    // it is also read every pollMs, one read at a time.
+    const poll = function () {
+        pollTimer = null;
+        if (stopped || !proxy || !proxy.getValue) return;
+        tick(function () { return proxy.getValue(FIELD, 3000); })
+            .then(handle, function () { /* no answer this time */ })
+            .then(function () {
+                if (!stopped) pollTimer = setTimeout(poll, pollMs);
+            });
+    };
     tick(function () { return someip.buildProxy(cfg, '1').then(function (p) { return p.init().then(function () { return p; }); }); })
         .then(function (p) {
             proxy = p;
-            log('temperatura silnika: subskrybuje ' + IFACE + '.' + FIELD);
-            return tick(function () { return p.subscribe({ name: FIELD, onReceive: handle }); })
-                .then(function () {
-                    if (!p.getValue) return null;
-                    return tick(function () { return p.getValue(FIELD, 3000); }).then(handle);
-                });
+            log('temperatura silnika: subskrybuje ' + IFACE + '.' + FIELD + ', odczyt co ' + pollMs / 1000 + ' s');
+            return tick(function () { return p.subscribe({ name: FIELD, onReceive: onNotify }); })
+                .catch(function (e) { log('temperatura silnika: subskrypcja: ' + (e && e.message ? e.message : e)); });
         })
+        .then(function () { if (proxy) poll(); })
         .catch(function (e) { log('temperatura silnika: ' + (e && e.message ? e.message : e)); });
     return {
         stop: function () {
             stopped = true;
+            clearTimeout(pollTimer);
             if (proxy && proxy.shutdown) {
                 try { proxy.shutdown(); } catch (e) { /* closing anyway */ }
+            }
+        },
+        /* How often to read: fast while warming or while the app is open. */
+        setPoll: function (ms) {
+            if (ms === pollMs) return;
+            pollMs = ms;
+            if (pollTimer) {
+                clearTimeout(pollTimer);
+                pollTimer = setTimeout(poll, Math.min(ms, 1000));
             }
         }
     };
 }
 
-module.exports = { watch: watch, degrees: degrees };
+module.exports = { watch: watch, degrees: degrees, POLL_FAST_MS: POLL_FAST_MS };

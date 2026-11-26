@@ -28,6 +28,17 @@ const MODE_LABELS = {
     off: 'Wyłączony'
 };
 
+/* cluster-render's panel slot states (PROTOCOL.md "Target states") that mean
+ * the cluster is not showing the badge right now. */
+const PANEL_LABELS = {
+    acquiring: 'zegary: łączenie',
+    parked: 'zegary: zajęte (ostrzeżenie lub inny ekran)',
+    waiting: 'zegary: czekam na miejsce',
+    unavailable: 'zegary: niedostępne',
+    loading: 'zegary: ładowanie',
+    loaded: 'zegary: ładowanie'
+};
+
 class BadgeControl extends EventEmitter {
     /* options: ctlPath, retryMs, log ({info, warn}). Emits 'change'. */
     constructor(options) {
@@ -105,7 +116,10 @@ class BadgeControl extends EventEmitter {
         } else if (typeof s.coolant === 'number') {
             temp = ` · płyn ${Math.round(s.coolant)}°C`;
         }
-        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}${temp}`;
+        const wanted = s.shown || s.warmPhase === 'warming' || s.warmPhase === 'ready';
+        const p = s.panel && PANEL_LABELS[s.panel.state];
+        const cluster = wanted && p ? ` · ${p}` : '';
+        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}${temp}${cluster}`;
     }
 
     _send(obj) {
