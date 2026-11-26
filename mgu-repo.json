@@ -5,7 +5,7 @@
       "id": "boika-badge",
       "kind": "tool",
       "title": "BOIKA badge",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "path": "native/boika-badge",
       "mguHmi": [
         "ID7"
@@ -28,7 +28,7 @@
       ],
       "uninstallable": true,
       "requires": {
-        "boika-badge": "1.2.1",
+        "boika-badge": "1.2.2",
         "app-privacy": "1.0.0"
       }
     }

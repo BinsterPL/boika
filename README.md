@@ -28,7 +28,8 @@ W aplikacjach auta pojawia się **Napis BOIKA**. Na stronie:
 Aktywny tryb ma znaczek ✓, a wybór zostaje po restarcie auta. W linii stanu widać
 temperaturę oleju.
 
-Przy każdym pokazaniu paski M wjeżdżają z lewej, a potem rozjaśnia się napis.
+Przy każdym pokazaniu cały napis łagodnie się rozjaśnia (1 s), bez ruchu, i tak samo łagodnie gaśnie.
+Pasek rozgrzewania pojawia się i znika w ten sam sposób.
 
 ## Wskaźnik rozgrzania silnika
 

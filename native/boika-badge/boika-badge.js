@@ -7,8 +7,8 @@
 //   start   shown for startSeconds after the head unit starts, then fades out
 //           (the stock media widget comes back once the badge is gone)
 //   off     not shown
-// Each showing plays the welcome animation: the M stripes slide in from the
-// left, then the lettering fades in.
+// The badge brightens in smoothly when shown and dims out when hidden; the
+// warm-up bar does the same.
 //
 // Warm-up bar (warmup, on by default): after a cold start a bar under the
 // badge shows the oil temperature (the coolant's if the car sends no oil
@@ -36,10 +36,9 @@ const zlib = require('zlib');
 const PANEL_W = 1920;
 const CONFIG = '/var/opt/boika-badge.json';
 const MODES = ['always', 'start', 'off'];
-const SLIDE_PX = 150;          // stripes start this far left of their place
-const SLIDE_MS = 700;
-const TEXT_DELAY_MS = 350;     // lettering starts fading in after this
-const TEXT_FADE_MS = 600;
+const FADE_IN_MS = 1000;       // the badge brightens in over this, eased
+const FADE_OUT_MS = 800;
+const FADE_STEP_MS = 40;
 const PREVIEW_SECONDS = 8;     // how long a preview stays when not in "always"
 
 function log(msg) {
@@ -175,8 +174,6 @@ if (GRID) {
 /* ---- showing and hiding ---- */
 let shown = false;
 let timers = [];
-let slide = 0;
-
 function clearTimers() {
     timers.forEach(clearTimeout);
     timers = [];
@@ -186,41 +183,42 @@ function later(ms, fn) {
     timers.push(setTimeout(fn, ms));
 }
 
-function show(seconds) {
-    clearTimers();
-    if (slide) { cr.stop(stripes, slide); slide = 0; }
-    shown = true;
-    cr.set(text, { opacity: 0, visible: true });
-    cr.set(stripes, { opacity: OPACITY, visible: true });
-    slide = cr.animate(stripes, {
-        property: 'translate',
-        keys: '0:' + (-SLIDE_PX) + ',0,0 ' + SLIDE_MS + ':0,0,0',
-        interp: cr.curves ? 'ease_out' : 'linear'
-    });
-    const steps = 12;
-    for (let i = 1; i <= steps; i++) {
-        later(TEXT_DELAY_MS + Math.round(TEXT_FADE_MS * i / steps), function () {
-            cr.set(text, { opacity: OPACITY * i / steps });
+function easeInOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+/* Fades layers from one opacity to another (eased, a step every FADE_STEP_MS),
+ * on the given timer list so a later show or hide cancels it. */
+function fade(layers, from, to, ms, add, done) {
+    const n = Math.max(1, Math.round(ms / FADE_STEP_MS));
+    for (let i = 1; i <= n; i++) {
+        add(i * FADE_STEP_MS, function () {
+            const o = OPACITY * (from + (to - from) * easeInOut(i / n));
+            layers.forEach(function (l) { cr.set(l, { opacity: o }); });
+            if (i === n && done) done();
         });
     }
-    // Stopped once played, so a scene published again later (after a
-    // warning, say) does not replay the slide.
-    later(SLIDE_MS + 300, function () {
-        if (slide) { cr.stop(stripes, slide); slide = 0; }
-    });
+}
+
+function show(seconds) {
+    clearTimers();
+    shown = true;
+    [stripes, text].forEach(function (l) { cr.set(l, { opacity: 0, visible: true }); });
+    fade([stripes, text], 0, 1, FADE_IN_MS, later);
     if (seconds > 0) later(seconds * 1000, hide);
     broadcast();
 }
 
 function hide() {
     clearTimers();
-    if (slide) { cr.stop(stripes, slide); slide = 0; }
+    const wasShown = shown;
     shown = false;
-    // With nothing visible the panel fades out by itself and is released, and
-    // the cluster puts its media widget back.
-    cr.set(stripes, { visible: false });
-    cr.set(text, { visible: false });
     broadcast();
+    // With nothing visible the panel is released and the cluster puts its
+    // media widget back.
+    const off = function () { [stripes, text].forEach(function (l) { cr.set(l, { visible: false }); }); };
+    if (wasShown) fade([stripes, text], 1, 0, FADE_OUT_MS, later, off);
+    else off();
 }
 
 function apply(atStart) {
@@ -245,10 +243,27 @@ function updatePoll() {
     temps.setPoll(busy ? engine.POLL_FAST_MS : POLL_SLOW_MS);
 }
 
+/* The bar fades in and out like the badge, on its own timers. */
+let warmTimers = [];
+let warmVisible = false;
+
+function warmLater(ms, fn) {
+    warmTimers.push(setTimeout(fn, ms));
+}
+
+function warmShow() {
+    if (warmVisible) return;
+    warmTimers.forEach(clearTimeout);
+    warmTimers = [];
+    warmVisible = true;
+    cr.set(warmLayer, { opacity: 0, visible: true });
+    fade([warmLayer], 0, 1, FADE_IN_MS, warmLater);
+}
+
 function showReady() {
     warm.phase = 'ready';
     warmDraw({ ready: true });
-    cr.set(warmLayer, { visible: true });
+    warmShow();
     clearTimeout(readyTimer);
     readyTimer = setTimeout(function () { warmHide('done'); }, READY_MS);
     broadcast();
@@ -271,8 +286,13 @@ function warmHide(phase) {
     clearTimeout(readyTimer);
     readyTimer = null;
     warm.phase = phase;
-    cr.set(warmLayer, { visible: false });
     broadcast();
+    warmTimers.forEach(clearTimeout);
+    warmTimers = [];
+    const off = function () { cr.set(warmLayer, { visible: false }); };
+    if (warmVisible) fade([warmLayer], 1, 0, FADE_OUT_MS, warmLater, off);
+    else off();
+    warmVisible = false;
 }
 
 function warmStep() {
@@ -288,7 +308,7 @@ function warmStep() {
         log('zimny start (' + r.label + ' ' + r.temp + ' C), pokazuje pasek rozgrzewania');
         warm.phase = 'warming';
         warmDraw({ label: r.label, temp: Math.round(r.temp), threshold: WARM_TH });
-        cr.set(warmLayer, { visible: true });
+        warmShow();
         broadcast();
         return;
     }
@@ -458,6 +478,7 @@ updatePoll();
 function stop() {
     clearTimers();
     clearTimeout(readyTimer);
+    warmTimers.forEach(clearTimeout);
     temps.stop();
     try {
         cr.set(stripes, { visible: false });
