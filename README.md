@@ -1,7 +1,7 @@
 # BOIKA badge (MGU Store)
 
 Srebrny napis **BOIKA** z paskami w kolorach M na górze zegarów (BMW iDrive 7 / MGU),
-z animacją powitania i kafelkiem w iDrive do wyboru trybu.
+z animacją powitania, wskaźnikiem rozgrzania silnika i kafelkiem w iDrive.
 Rysowany przez [cluster-render](https://github.com/robertnisipeanu/idrive-apps).
 
 ![podgląd](assets/preview.png)
@@ -23,10 +23,23 @@ W aplikacjach auta pojawia się **Napis BOIKA**. Na stronie:
 | Tylko po starcie (30 s) | napis wita przy starcie auta i po 30 s znika |
 | Wyłączony | napisu nie ma |
 | Pokaż animację | odtwarza powitanie teraz |
+| Wskaźnik rozgrzania: wł./wył. | włącza lub wyłącza pasek rozgrzewania |
 
-Aktywny tryb ma znaczek ✓, a wybór zostaje po restarcie auta.
+Aktywny tryb ma znaczek ✓, a wybór zostaje po restarcie auta. W linii stanu widać
+temperaturę oleju.
 
 Przy każdym pokazaniu paski M wjeżdżają z lewej, a potem rozjaśnia się napis.
+
+## Wskaźnik rozgrzania silnika
+
+Po **zimnym** starcie pod napisem pojawia się pasek „OLEJ 34°C”, który wypełnia się
+w kolorach M aż do 75°C. Wtedy na 6 s pokazuje „SILNIK GOTOWY ✓” i znika. Gdy silnik
+jest już ciepły, pasek się nie pokazuje. Jeśli auto nie podaje temperatury oleju,
+pasek używa temperatury płynu („PŁYN”).
+
+Temperatura jest czytana z sygnałów auta (`de.bmw.infotainment.vehicle.CDS`,
+`statusEngineTemperature`) tylko do odczytu, niczego w aucie nie zmienia. Jeśli
+głowica jej nie udostępni, napis BOIKA działa dalej normalnie, tylko bez paska.
 
 **Uwaga:** dopóki napis jest na ekranie, zegary chowają fabryczny widżet multimediów
 (tak działa warstwa `panel` w cluster-render). W trybie „Tylko po starcie” widżet wraca,
@@ -68,12 +81,15 @@ node /var/opt/boika-badge/current/boika-badge.js --grid
 ```
 
 Ustawienia bez nowej wersji: `/var/opt/boika-badge.json`, np.
-`{"x": 799, "y": 50, "mode": "start", "startSeconds": 20}`, potem `systemctl restart boika-badge`.
+`{"x": 799, "y": 50, "mode": "start", "startSeconds": 20, "warmup": true, "warmThreshold": 80}`,
+potem `systemctl restart boika-badge`.
 Logi: `journalctl -u boika-badge -n 30`.
 
 ## Licencje
 
-- `native/boika-badge/` (usługa): MIT.
+- `native/boika-badge/` (usługa): MIT. Odczyt temperatury (`engine.js`) wzorowany na
+  `oapgen` i `car_vitals` z [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT).
+  Znaki paska (`font.js`) z czcionki DejaVu Sans (licencja Bitstream Vera).
 - `app/boika_badge_app/` (kafelek w iDrive): GPL-3.0-or-later (`LICENSE-GPL-3.0.txt`).
   Cykl życia apki pochodzi z `carplay_map_toggle` z
   [Brusk-eng/carplay-map-cluster](https://github.com/Brusk-eng/carplay-map-cluster), GPL-3.0-or-later.

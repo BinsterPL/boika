@@ -5,9 +5,11 @@
  * boika_badge_app - iDrive 7 (ID7) page that picks the BOIKA badge's mode on
  * the instrument cluster, so no shell is needed.
  *
- * One LT_State_Wide page: a title, a status line and four buttons:
+ * One LT_State_Wide page: a title, a status line (mode, oil temperature) and
+ * five buttons:
  *   Zawsze widoczny / Tylko po starcie / Wyłączony   set the mode (✓ marks it)
  *   Pokaż animację                                    plays the welcome animation
+ *   Wskaźnik rozgrzania: wł./wył.                     the warm-up bar on or off
  * With no connection to the badge service every button is disabled.
  *
  * The app connects the control socket while its page is visible and closes it
@@ -33,7 +35,9 @@ const BUTTONS = [
     { name: 'bkAlways', mode: 'always', label: () => 'Zawsze widoczny' },
     { name: 'bkStart', mode: 'start', label: (s) => `Tylko po starcie (${(s && s.startSeconds) || 30} s)` },
     { name: 'bkOff', mode: 'off', label: () => 'Wyłączony' },
-    { name: 'bkPreview', mode: null, label: () => 'Pokaż animację' }
+    { name: 'bkPreview', mode: null, label: () => 'Pokaż animację' },
+    { name: 'bkWarmup', mode: null, warmup: true,
+        label: (s) => `Wskaźnik rozgrzania: ${s && s.warmup === false ? 'wył.' : 'wł.'}` }
 ];
 const PRESS_DEDUPE_MS = 400;
 
@@ -122,6 +126,8 @@ class BoikaBadgeApp extends OnlineApp {
         BUTTONS.forEach((b) => this._bind(b.name, () => {
             if (b.mode) {
                 this._control.setMode(b.mode);
+            } else if (b.warmup) {
+                this._control.toggleWarmup();
             } else {
                 this._control.preview();
             }

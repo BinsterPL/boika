@@ -10,14 +10,21 @@
 // Each showing plays the welcome animation: the M stripes slide in from the
 // left, then the lettering fades in.
 //
+// Warm-up bar (warmup, on by default): after a cold start a bar under the
+// badge shows the oil temperature (the coolant's if the car sends no oil
+// value) until warmThreshold (75 C), then "SILNIK GOTOWY" for 6 s. Not shown
+// when the engine is already warm.
+//
 // Control socket for the iDrive app: /dev/shm/boika-badge/ctl.sock, one JSON
 // object per line.
 //   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
-//                    | {"cmd":"preview"}
-//   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N}
+//                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
+//   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
+//                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null}
 //
 // Options override the file: node boika-badge.js [--x N] [--y N] [--w N] [--h N]
-//   [--opacity 0-1] [--mode M] [--start-seconds N] [--socket PATH] [--ctl PATH] [--grid]
+//   [--opacity 0-1] [--mode M] [--start-seconds N] [--warmup on|off]
+//   [--warm-threshold N] [--socket PATH] [--ctl PATH] [--grid]
 // --grid also draws a calibration grid (lines every 100 px) until Ctrl+C.
 'use strict';
 
@@ -87,6 +94,9 @@ const GRID = process.argv.indexOf('--grid') > 0;
 let mode = arg('mode') || conf.mode || 'always';
 if (MODES.indexOf(mode) < 0) mode = 'always';
 let startSeconds = Math.max(3, Math.round(num('start-seconds', 'startSeconds', 30)));
+let warmEnabled = arg('warmup') !== undefined ? arg('warmup') !== 'off' : conf.warmup !== false;
+const WARM_TH = Math.round(num('warm-threshold', 'warmThreshold', 75));
+const READY_MS = 6000;
 
 function unpack(part) {
     const px = zlib.inflateSync(Buffer.from(part.data, 'base64'));
@@ -139,6 +149,15 @@ const stripesPx = unpack(image.stripes);
 const textPx = unpack(image.text);
 const stripes = partLayer(image.stripes, 11, OPACITY);
 const text = partLayer(image.text, 10, 0);
+
+const warmbar = require('./warmbar.js');
+const engine = require('./engine.js');
+const warmLayer = cr.image({
+    target: 'panel', klass: 'overlay', z: 9,
+    x: Math.round(PANEL_W / 2 - warmbar.width / 2), y: Y + H + 2,
+    w: warmbar.width, h: warmbar.height, iw: warmbar.width, ih: warmbar.height,
+    sampling: 'nearest', visible: 0
+});
 
 let grid = null;
 let gridPx = null;
@@ -210,11 +229,95 @@ function apply(atStart) {
     else hide();
 }
 
+/* ---- warm-up bar ---- */
+// phase: wait (no reading yet) -> warming -> ready -> done; done also when the
+// first reading is already warm; off while switched off.
+const warm = { phase: warmEnabled ? 'wait' : 'off', oil: null, coolant: null, drawn: null, shownTemp: null };
+let readyTimer = null;
+
+function warmReading() {
+    if (warm.oil !== null) return { label: 'OLEJ', temp: warm.oil };
+    if (warm.coolant !== null) return { label: 'PŁYN', temp: warm.coolant };
+    return null;
+}
+
+function warmDraw(state) {
+    const key = JSON.stringify(state);
+    if (key === warm.drawn) return;
+    warm.drawn = key;
+    cr.pixels(warmLayer, null, warmbar.render(state));
+}
+
+function warmHide(phase) {
+    clearTimeout(readyTimer);
+    readyTimer = null;
+    warm.phase = phase;
+    cr.set(warmLayer, { visible: false });
+    broadcast();
+}
+
+function warmStep() {
+    const r = warmReading();
+    if (!r || warm.phase === 'off' || warm.phase === 'done' || warm.phase === 'ready') return;
+    if (warm.phase === 'wait') {
+        if (r.temp >= WARM_TH) {
+            log('silnik juz cieply (' + r.label + ' ' + r.temp + ' C), pasek pominiety');
+            warm.phase = 'done';
+            broadcast();
+            return;
+        }
+        log('zimny start (' + r.label + ' ' + r.temp + ' C), pokazuje pasek rozgrzewania');
+        warm.phase = 'warming';
+        warmDraw({ label: r.label, temp: Math.round(r.temp), threshold: WARM_TH });
+        cr.set(warmLayer, { visible: true });
+        broadcast();
+        return;
+    }
+    if (r.temp >= WARM_TH) {
+        log('silnik gotowy (' + r.label + ' ' + r.temp + ' C)');
+        warm.phase = 'ready';
+        warmDraw({ ready: true });
+        readyTimer = setTimeout(function () { warmHide('done'); }, READY_MS);
+        broadcast();
+    } else {
+        warmDraw({ label: r.label, temp: Math.round(r.temp), threshold: WARM_TH });
+    }
+}
+
+function onTemps(t) {
+    warm.oil = t.oil;
+    warm.coolant = t.coolant;
+    const r = warmReading();
+    const shown = r ? Math.round(r.temp) : null;
+    if (shown !== warm.shownTemp) {
+        warm.shownTemp = shown;
+        broadcast();
+    }
+    warmStep();
+}
+
+function setWarmup(on) {
+    warmEnabled = !!on;
+    saveConfig({ warmup: warmEnabled });
+    log('pasek rozgrzewania: ' + (warmEnabled ? 'wl' : 'wyl'));
+    if (!warmEnabled) {
+        warmHide('off');
+    } else if (warm.phase === 'off') {
+        warm.phase = 'wait';
+        warm.drawn = null;
+        broadcast();
+        warmStep();
+    }
+}
+
 /* ---- control socket for the iDrive app ---- */
 const clients = [];
 
 function status() {
-    return { ev: 'status', mode: mode, shown: shown, startSeconds: startSeconds };
+    return {
+        ev: 'status', mode: mode, shown: shown, startSeconds: startSeconds,
+        warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant
+    };
 }
 
 function send(sock, obj) {
@@ -235,6 +338,8 @@ function onCommand(m) {
         else hide();
     } else if (m.cmd === 'preview') {
         show(mode === 'always' ? 0 : PREVIEW_SECONDS);
+    } else if (m.cmd === 'warmup') {
+        setWarmup(m.on);
     }
 }
 
@@ -314,12 +419,16 @@ cr.on('error', function (e) { log('blad: ' + (e && e.message ? e.message : e)); 
 
 const control = startControl(arg('ctl') || '/dev/shm/boika-badge/ctl.sock');
 cr.connect();
+const temps = engine.watch(onTemps, log);
 
 function stop() {
     clearTimers();
+    clearTimeout(readyTimer);
+    temps.stop();
     try {
         cr.set(stripes, { visible: false });
         cr.set(text, { visible: false });
+        cr.set(warmLayer, { visible: false });
         if (grid) cr.set(grid, { visible: false });
     } catch (e) { /* closing anyway */ }
     control.close();

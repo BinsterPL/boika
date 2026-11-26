@@ -7,8 +7,9 @@
  * app closes it.
  *
  *   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
- *                    | {"cmd":"preview"}
- *   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N}
+ *                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
+ *   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
+ *                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null}
  *
  * The reconnecting socket follows LineSocket in Brusk-eng/carplay-map-cluster
  * (app/carplay_map_toggle/src/control.js, GPL-3.0-or-later).
@@ -75,6 +76,15 @@ class BadgeControl extends EventEmitter {
         this._send({ cmd: 'preview' });
     }
 
+    /* Flips the warm-up bar on or off. */
+    toggleWarmup() {
+        this._send({ cmd: 'warmup', on: !this.warmupOn() });
+    }
+
+    warmupOn() {
+        return !!(this.status && this.status.warmup);
+    }
+
     mode() {
         return this.status ? this.status.mode : null;
     }
@@ -89,7 +99,13 @@ class BadgeControl extends EventEmitter {
         }
         const label = MODE_LABELS[s.mode] || s.mode;
         const extra = s.mode === 'start' ? ` (${s.startSeconds} s)` : '';
-        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}`;
+        let temp = '';
+        if (typeof s.oil === 'number') {
+            temp = ` · olej ${Math.round(s.oil)}°C`;
+        } else if (typeof s.coolant === 'number') {
+            temp = ` · płyn ${Math.round(s.coolant)}°C`;
+        }
+        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}${temp}`;
     }
 
     _send(obj) {

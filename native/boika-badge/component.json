@@ -1,9 +1,9 @@
 {
   "id": "boika-badge",
   "kind": "tool",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "BOIKA badge",
-  "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster, with a welcome animation and modes (always, after start, off).",
+  "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster: welcome animation, modes (always, after start, off) and an engine warm-up bar.",
   "mguHmi": [
     "ID7"
   ],
@@ -23,6 +23,18 @@
     },
     {
       "path": "grid.js",
+      "mode": "0644"
+    },
+    {
+      "path": "engine.js",
+      "mode": "0644"
+    },
+    {
+      "path": "warmbar.js",
+      "mode": "0644"
+    },
+    {
+      "path": "font.js",
       "mode": "0644"
     }
   ],
