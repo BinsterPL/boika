@@ -1,0 +1,15 @@
+[Unit]
+Description=boika-badge: BOIKA badge on the instrument cluster (via cluster-render)
+RequiresMountsFor=/var/opt
+Wants=cluster-render.socket
+After=cluster-render.socket local-fs.target
+
+[Service]
+User=root
+Environment=PATH=/usr/bin:/bin
+ExecStart=/usr/bin/node /var/opt/boika-badge/current/boika-badge.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

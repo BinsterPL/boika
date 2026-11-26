@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "id": "boika-badge",
+      "kind": "tool",
+      "title": "BOIKA badge",
+      "version": "1.0.0",
+      "path": "native/boika-badge",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "requires": {
+        "mgu-deploy": "0.6.3",
+        "cluster-render": "0.2.0"
+      }
+    }
+  ]
+}

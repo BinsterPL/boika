@@ -1,0 +1,47 @@
+{
+  "id": "boika-badge",
+  "kind": "tool",
+  "version": "1.0.0",
+  "title": "BOIKA badge",
+  "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster.",
+  "mguHmi": [
+    "ID7"
+  ],
+  "uninstallable": true,
+  "requires": {
+    "mgu-deploy": "0.6.3",
+    "cluster-render": "0.2.0"
+  },
+  "files": [
+    {
+      "path": "boika-badge.js",
+      "mode": "0755"
+    },
+    {
+      "path": "image.js",
+      "mode": "0644"
+    },
+    {
+      "path": "grid.js",
+      "mode": "0644"
+    }
+  ],
+  "units": [
+    {
+      "name": "boika-badge.service",
+      "from": "boika-badge.service"
+    }
+  ],
+  "enable": [
+    {
+      "unit": "boika-badge.service",
+      "target": "multi-user.target"
+    }
+  ],
+  "recmgr": [
+    "boika-badge"
+  ],
+  "restart": [
+    "boika-badge.service"
+  ]
+}
