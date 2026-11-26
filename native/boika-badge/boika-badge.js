@@ -5,7 +5,7 @@
 // Position and size: command-line options, else /var/opt/boika-badge.json
 // (kept across updates), else the defaults below (top centre).
 //   node boika-badge.js [--x N] [--y N] [--w N] [--h N] [--opacity 0-1] [--socket PATH] [--grid]
-//   /var/opt/boika-badge.json: {"x": 750, "y": 30, "w": 420, "h": 90, "opacity": 1}
+//   /var/opt/boika-badge.json: {"x": 799, "y": 44, "w": 326, "h": 68, "opacity": 1}
 // --grid also draws a calibration grid over the whole cluster (lines every
 // 100 px, labelled in panel pixels) until stopped with Ctrl+C.
 'use strict';
@@ -39,14 +39,16 @@ function num(name, def) {
     return isNaN(v) ? def : v;
 }
 
-const W = Math.round(num('w', 420));
-const H = Math.round(num('h', 90));
-const X = Math.round(num('x', Math.round((PANEL_W - W) / 2)));
-const Y = Math.round(num('y', 30));
+const image = require('./image.js');
+
+// Default: the image at 1:1, its visible centre (cx) on the panel's centre,
+// letters level with the top speed labels (measured on an F44 cluster).
+const W = Math.round(num('w', image.width));
+const H = Math.round(num('h', image.height));
+const X = Math.round(num('x', Math.round(PANEL_W / 2 - (image.cx || image.width / 2) * W / image.width)));
+const Y = Math.round(num('y', 44));
 const GRID = process.argv.indexOf('--grid') > 0;
 const OPACITY = Math.max(0, Math.min(1, num('opacity', 1)));
-
-const image = require('./image.js');
 const rgba = zlib.inflateSync(Buffer.from(image.data, 'base64'));
 if (rgba.length !== image.width * image.height * 4) {
     log('blad: obraz ma zly rozmiar (' + rgba.length + ' bajtow)');

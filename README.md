@@ -23,8 +23,8 @@ zaktualizować **BOIKA badge** w MGU Store.
 
 ## Pozycja i rozmiar (dla chętnych, przez SSH)
 
-Panel zegarów ma 1920×720 px, czyli tyle, co ekran. Domyślnie napis ma 420×90
-na `x=750`, `y=30` (góra na środku).
+Panel zegarów ma 1920×720 px, czyli tyle, co ekran. Domyślnie napis ma 326×68
+na `x=799`, `y=44`: widoczny środek napisu dokładnie na środku ekranu, litery na wysokości liczb „260” i „100”.
 
 **Dokładne dopasowanie:** przez SSH na głowicy:
 
@@ -39,7 +39,7 @@ odczytaj współrzędne, Ctrl+C, `systemctl start boika-badge`.
 Zmiana bez nowej wersji: plik `/var/opt/boika-badge.json` na głowicy, np.:
 
 ```json
-{"x": 750, "y": 40, "w": 420, "h": 90, "opacity": 1}
+{"x": 799, "y": 50, "w": 326, "h": 68, "opacity": 1}
 ```
 
 potem `systemctl restart boika-badge`. Plik zostaje przy aktualizacjach.

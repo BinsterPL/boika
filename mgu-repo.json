@@ -5,7 +5,7 @@
       "id": "boika-badge",
       "kind": "tool",
       "title": "BOIKA badge",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "path": "native/boika-badge",
       "mguHmi": [
         "ID7"

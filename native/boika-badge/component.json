@@ -1,7 +1,7 @@
 {
   "id": "boika-badge",
   "kind": "tool",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "BOIKA badge",
   "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster.",
   "mguHmi": [
