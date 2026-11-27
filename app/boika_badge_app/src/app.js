@@ -40,8 +40,11 @@ const BUTTONS = [
     { name: 'bkWarmup', mode: null, warmup: true,
         label: (s) => `Wskaźnik rozgrzania: ${s && s.warmup === false ? 'wył.' : 'wł.'}` },
     { name: 'bkDpf', mode: null, dpf: true,
-        label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` }
+        label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` },
+    { name: 'bkCons', mode: null, cons: true,
+        label: (s) => `Średnie spalanie: ${CONS_LABELS[(s && s.consumption && s.consumption.mode) || 'trip1']}` }
 ];
+const CONS_LABELS = { trip1: 'trasa 1', trip2: 'trasa 2', off: 'wył.' };
 const PRESS_DEDUPE_MS = 400;
 
 /* RHMI event values arrive as booleans, or as 1/0 on some HMIs. */
@@ -133,6 +136,8 @@ class BoikaBadgeApp extends OnlineApp {
                 this._control.toggleWarmup();
             } else if (b.dpf) {
                 this._control.toggleDpf();
+            } else if (b.cons) {
+                this._control.nextConsumption();
             } else {
                 this._control.preview();
             }

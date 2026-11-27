@@ -23,18 +23,23 @@
 // few seconds. Read-only diagnostics of the engine unit: see dpf.js. A
 // regeneration takes the bar's place before the warm-up.
 //
+// Average consumption (consumption: trip1 | trip2 | off, trip1 by default):
+// while the badge or the bar is on the panel the cluster hides its own
+// widgets, so the trip computer's average consumption is drawn where its
+// consumption widget was (consX / consY), and goes when the panel is released.
+//
 // Control socket for the iDrive app: /dev/shm/boika-badge/ctl.sock, one JSON
 // object per line.
 //   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
 //                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
-//                    | {"cmd":"dpf","on":true|false}
+//                    | {"cmd":"dpf","on":true|false} | {"cmd":"consumption","value":"trip1"|"trip2"|"off"}
 //   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
 //                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null,
 //                     "panel":{state,reason}|null,"dpf":{on,status,temp,soot,regen,frac,...}}
 //
 // Options override the file: node boika-badge.js [--x N] [--y N] [--w N] [--h N]
 //   [--opacity 0-1] [--mode M] [--start-seconds N] [--warmup on|off]
-//   [--warm-threshold N] [--dpf on|off] [--socket PATH] [--ctl PATH] [--grid]
+//   [--warm-threshold N] [--dpf on|off] [--consumption trip1|trip2|off] [--cons-x N] [--cons-y N] [--socket PATH] [--ctl PATH] [--grid]
 // --grid also draws a calibration grid (lines every 100 px) until Ctrl+C.
 'use strict';
 
@@ -107,6 +112,8 @@ let warmEnabled = arg('warmup') !== undefined ? arg('warmup') !== 'off' : conf.w
 const WARM_TH = Math.round(num('warm-threshold', 'warmThreshold', 75));
 const READY_MS = 6000;
 const DPF_NOTE_MS = 8000;      // "DPF WYPALONY" / "WYPALANIE PRZERWANE" stays this long
+const CONS_MODES = ['trip1', 'trip2', 'off'];
+let consMode = CONS_MODES.indexOf(arg('consumption') || conf.consumption) >= 0 ? (arg('consumption') || conf.consumption) : 'trip1';
 let dpfEnabled = arg('dpf') !== undefined ? arg('dpf') !== 'off' : conf.dpf !== false;
 
 function unpack(part) {
@@ -164,10 +171,20 @@ const text = partLayer(image.text, 10, 0);
 const warmbar = require('./warmbar.js');
 const engine = require('./engine.js');
 const dpf = require('./dpf.js');
+const consView = require('./cons.js');
+const trip = require('./trip.js');
 const warmLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 9,
     x: Math.round(PANEL_W / 2 - warmbar.width / 2), y: Y + H + 2,
     w: warmbar.width, h: warmbar.height, iw: warmbar.width, ih: warmbar.height,
+    sampling: 'nearest', visible: 0
+});
+
+// Where the cluster's consumption widget is (measured on an F44 cluster photo).
+const consLayer = cr.image({
+    target: 'panel', klass: 'overlay', z: 8,
+    x: Math.round(num('cons-x', 'consX', 1505)), y: Math.round(num('cons-y', 'consY', 378)),
+    w: consView.width, h: consView.height, iw: consView.width, ih: consView.height,
     sampling: 'nearest', visible: 0
 });
 
@@ -219,6 +236,7 @@ function show(seconds) {
     [stripes, text].forEach(function (l) { cr.set(l, { opacity: 0, visible: true }); });
     fade([stripes, text], 0, 1, FADE_IN_MS, later);
     if (seconds > 0) later(seconds * 1000, hide);
+    consUpdate();
     broadcast();
 }
 
@@ -232,6 +250,7 @@ function hide() {
     const off = function () { [stripes, text].forEach(function (l) { cr.set(l, { visible: false }); }); };
     if (wasShown) fade([stripes, text], 1, 0, FADE_OUT_MS, later, off);
     else off();
+    consUpdate();
 }
 
 function apply(atStart) {
@@ -299,6 +318,60 @@ function slotUpdate() {
         warmVisible = false;
         fade([warmLayer], 1, 0, FADE_OUT_MS, warmLater, function () { cr.set(warmLayer, { visible: false }); });
     }
+    consUpdate();
+}
+
+/* ---- average consumption, while the panel hides the cluster's own ---- */
+const cons = { trip1: null, trip2: null, unit: 'l/100 km', drawn: null, visible: false, timers: [] };
+let tripWatch = null;
+
+function consLater(ms, fn) {
+    cons.timers.push(setTimeout(fn, ms));
+}
+
+function consValue() {
+    return consMode === 'trip2' ? cons.trip2 : cons.trip1;
+}
+
+function consUpdate() {
+    const v = consValue();
+    const want = consMode !== 'off' && (shown || warmVisible) && v !== null;
+    if (want) {
+        const key = v + cons.unit;
+        if (key !== cons.drawn) {
+            cons.drawn = key;
+            cr.pixels(consLayer, null, consView.render(v, cons.unit));
+        }
+        if (cons.visible) return;
+        cons.timers.forEach(clearTimeout);
+        cons.timers = [];
+        cons.visible = true;
+        cr.set(consLayer, { opacity: 0, visible: true });
+        fade([consLayer], 0, 1, FADE_IN_MS, consLater);
+    } else if (cons.visible) {
+        cons.timers.forEach(clearTimeout);
+        cons.timers = [];
+        cons.visible = false;
+        fade([consLayer], 1, 0, FADE_OUT_MS, consLater, function () { cr.set(consLayer, { visible: false }); });
+    }
+    if (tripWatch) tripWatch.setPoll(want || clients.length ? 10000 : 30000);
+}
+
+function onAvg(a) {
+    const changed = a.trip1 !== cons.trip1 || a.trip2 !== cons.trip2;
+    cons.trip1 = a.trip1;
+    cons.trip2 = a.trip2;
+    cons.unit = a.unit;
+    consUpdate();
+    if (changed) broadcast();
+}
+
+function setConsumption(v) {
+    consMode = v;
+    saveConfig({ consumption: consMode });
+    log('srednie spalanie: ' + consMode);
+    consUpdate();
+    broadcast();
 }
 
 function showReady() {
@@ -474,7 +547,8 @@ function status() {
         ev: 'status', mode: mode, shown: shown, startSeconds: startSeconds,
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
         panel: panel,
-        dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState)
+        dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
+        consumption: { mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, shown: cons.visible }
     };
 }
 
@@ -501,6 +575,8 @@ function onCommand(m) {
         setWarmup(m.on);
     } else if (m.cmd === 'dpf') {
         setDpf(m.on);
+    } else if (m.cmd === 'consumption' && CONS_MODES.indexOf(m.value) >= 0) {
+        setConsumption(m.value);
     }
 }
 
@@ -589,6 +665,7 @@ cr.on('error', function (e) { log('blad: ' + (e && e.message ? e.message : e)); 
 const control = startControl(arg('ctl') || '/dev/shm/boika-badge/ctl.sock');
 cr.connect();
 temps = engine.watch(onTemps, log);
+tripWatch = trip.watch(onAvg, log);
 dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
     pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
     hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
@@ -604,10 +681,13 @@ function stop() {
     clearInterval(wakeTimer);
     temps.stop();
     dpfWatch.stop();
+    tripWatch.stop();
+    cons.timers.forEach(clearTimeout);
     try {
         cr.set(stripes, { visible: false });
         cr.set(text, { visible: false });
         cr.set(warmLayer, { visible: false });
+        cr.set(consLayer, { visible: false });
         if (grid) cr.set(grid, { visible: false });
     } catch (e) { /* closing anyway */ }
     control.close();

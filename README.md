@@ -1,7 +1,7 @@
 # BOIKA badge (MGU Store)
 
 Srebrny napis **BOIKA** z paskami w kolorach M na górze zegarów (BMW iDrive 7 / MGU),
-z animacją powitania, wskaźnikiem rozgrzania silnika, wskaźnikiem wypalania DPF i kafelkiem w iDrive.
+z animacją powitania, wskaźnikiem rozgrzania silnika, wskaźnikiem wypalania DPF, średnim spalaniem i kafelkiem w iDrive.
 Rysowany przez [cluster-render](https://github.com/robertnisipeanu/idrive-apps).
 
 ![podgląd](assets/preview.png)
@@ -25,6 +25,7 @@ W aplikacjach auta pojawia się **Napis BOIKA**. Na stronie:
 | Pokaż animację | odtwarza powitanie teraz |
 | Wskaźnik rozgrzania: wł./wył. | włącza lub wyłącza pasek rozgrzewania |
 | Wskaźnik DPF: wł./wył. | włącza lub wyłącza wskaźnik wypalania filtra |
+| Średnie spalanie: trasa 1 / trasa 2 / wył. | które średnie spalanie pokazać na zegarach |
 
 Aktywny tryb ma znaczek ✓, a wybór zostaje po restarcie auta. W liniach stanu widać
 temperaturę oleju oraz sadzę w filtrze i kilometry od ostatniego wypalania.
@@ -54,6 +55,15 @@ same chowają takie warstwy), w kafelku widać „zegary: zajęte”.
 **Uwaga:** dopóki napis jest na ekranie, zegary chowają fabryczny widżet multimediów
 (tak działa warstwa `panel` w cluster-render). W trybie „Tylko po starcie” widżet wraca,
 gdy napis zniknie.
+
+## Średnie spalanie
+
+Dopóki napis albo pasek jest na zegarach, auto chowa swoje okno ze spalaniem. Dlatego
+BOIKA rysuje średnie spalanie z komputera pokładowego („ŚREDNIE SPALANIE ∅ 7,4 l/100 km”)
+w pustym polu w środku obrotomierza. Gdy napis znika, okno też znika i wraca fabryczne.
+W kafelku można wybrać trasę 1, trasę 2 albo wyłączyć. Wartość jest odczytywana
+z `de.bmw.infotainment.KombiIF.statusBordcomputerAverage` co 10 s, tylko do odczytu.
+Pozycję można zmienić w `/var/opt/boika-badge.json` (`consX`, `consY`, domyślnie 1505 i 378).
 
 ## Wskaźnik wypalania DPF (diesle B47 / B57, np. 218d)
 
@@ -119,7 +129,8 @@ Logi: `journalctl -u boika-badge -n 30`.
 - `native/boika-badge/` (usługa): MIT. Odczyt temperatury (`engine.js`, `someipq.js`) wzorowany na
   `oapgen`, `signals.js` i `car_vitals` z [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT).
   `diag.js`, `readonly-diag.js` i `dids.js` pochodzą bez zmian z tego repo, a identyfikatory DPF
-  z jego aplikacji `service` (MIT, `LICENSE-idrive7-apps.txt`).
+  z jego aplikacji `service` (MIT, `LICENSE-idrive7-apps.txt`). Sygnał spalania (`trip.js`) według `live_data` z tego repo.
+  Okno spalania (`consgfx.js`) rysowane czcionką Inter (SIL OFL 1.1, `LICENSE-Inter-OFL.txt`).
   Znaki paska (`font.js`) z czcionki DejaVu Sans (licencja Bitstream Vera).
 - `app/boika_badge_app/` (kafelek w iDrive): GPL-3.0-or-later (`LICENSE-GPL-3.0.txt`).
   Cykl życia apki pochodzi z `carplay_map_toggle` z

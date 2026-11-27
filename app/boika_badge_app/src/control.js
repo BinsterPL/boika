@@ -8,7 +8,7 @@
  *
  *   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
  *                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
- *                    | {"cmd":"dpf","on":true|false}
+ *                    | {"cmd":"dpf","on":true|false} | {"cmd":"consumption","value":"trip1"|"trip2"|"off"}
  *   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
  *                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null,
  *                     "panel":{...},"dpf":{on,status,index,temp,soot,regens,sinceKm,avgKm,
@@ -142,6 +142,14 @@ class BadgeControl extends EventEmitter {
     toggleDpf() {
         const d = this.status && this.status.dpf;
         this._send({ cmd: 'dpf', on: !(d && d.on !== false) });
+    }
+
+    /* Average consumption on the cluster: trip 1 -> trip 2 -> off -> trip 1. */
+    nextConsumption() {
+        const c = this.status && this.status.consumption;
+        const order = ['trip1', 'trip2', 'off'];
+        const next = order[(order.indexOf((c && c.mode) || 'trip1') + 1) % order.length];
+        this._send({ cmd: 'consumption', value: next });
     }
 
     dpfText() {
