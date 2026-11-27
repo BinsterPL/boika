@@ -185,7 +185,7 @@ const warmLayer = cr.image({
 // Where the cluster's consumption widget is (measured on an F44 cluster photo).
 const consLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 8,
-    x: Math.round(num('cons-x', 'consX', 1525)), y: Math.round(num('cons-y', 'consY', 288)),
+    x: Math.round(num('cons-x', 'consX', 1520)), y: Math.round(num('cons-y', 'consY', 262)),
     w: consView.width, h: consView.height, iw: consView.width, ih: consView.height,
     sampling: 'nearest', visible: 0
 });
@@ -360,7 +360,7 @@ function consUpdate() {
         cons.visible = false;
         fade([consLayer], 1, 0, FADE_OUT_MS, consLater, function () { cr.set(consLayer, { visible: false }); });
     }
-    if (tripWatch) tripWatch.setPoll(want || clients.length ? 10000 : 30000);
+    if (tripWatch) tripWatch.setPoll(want ? 2000 : clients.length ? 10000 : 30000);
 }
 
 function onAvg(a) {

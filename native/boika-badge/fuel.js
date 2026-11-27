@@ -10,7 +10,7 @@
 // cauliflowermossgrape/idrive7-apps (MIT, Copyright (c) 2026 cauliflowermossgrape).
 //
 // watch(onLive, log) -> { stop(), active(on) }: while active, reads both once a
-// second and calls onLive({ now, standing }): now in l/100 km, or in l/h when
+// half second and calls onLive({ now, standing }): now in l/100 km, or in l/h when
 // standing (under 5 km/h); null when the engine unit gives no rate.
 'use strict';
 
@@ -26,10 +26,10 @@ const RATE = [
     { ecu: 0x12, obd: '5E', bytes: 2, factor: 0.05, min: 0, max: 150 },
     { ecu: 0x12, did: '4521', bytes: 2, factor: 0.1 / 0.835, min: 0, max: 150 }
 ];
-const POLL_MS = 1000;
+const POLL_MS = 500;
 const BACKOFF_MS = 15000;      // after MISSES reads without a rate (engine off, unit asleep)
 const MISSES = 5;
-const TAU_MS = 2000;           // smoothing time constant
+const TAU_MS = 1000;           // smoothing time constant
 const RESET_MS = 5000;         // a longer gap starts the smoothing again
 const SLOW_KMH = 5;
 
