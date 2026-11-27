@@ -26,7 +26,8 @@
 // Average consumption (consumption: trip1 | trip2 | off, trip1 by default):
 // while the badge or the bar is on the panel the cluster hides its own
 // widgets, so the trip computer's average consumption is drawn where its
-// consumption widget was (consX / consY), and goes when the panel is released.
+// consumption widget was (consX / consY), with the live consumption next to it
+// (fuel.js), and goes when the panel is released.
 //
 // Control socket for the iDrive app: /dev/shm/boika-badge/ctl.sock, one JSON
 // object per line.
@@ -173,6 +174,7 @@ const engine = require('./engine.js');
 const dpf = require('./dpf.js');
 const consView = require('./cons.js');
 const trip = require('./trip.js');
+const fuel = require('./fuel.js');
 const warmLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 9,
     x: Math.round(PANEL_W / 2 - warmbar.width / 2), y: Y + H + 2,
@@ -183,7 +185,7 @@ const warmLayer = cr.image({
 // Where the cluster's consumption widget is (measured on an F44 cluster photo).
 const consLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 8,
-    x: Math.round(num('cons-x', 'consX', 1505)), y: Math.round(num('cons-y', 'consY', 378)),
+    x: Math.round(num('cons-x', 'consX', 1525)), y: Math.round(num('cons-y', 'consY', 288)),
     w: consView.width, h: consView.height, iw: consView.width, ih: consView.height,
     sampling: 'nearest', visible: 0
 });
@@ -322,8 +324,9 @@ function slotUpdate() {
 }
 
 /* ---- average consumption, while the panel hides the cluster's own ---- */
-const cons = { trip1: null, trip2: null, unit: 'l/100 km', drawn: null, visible: false, timers: [] };
+const cons = { trip1: null, trip2: null, unit: 'l/100 km', now: null, standing: true, drawn: null, visible: false, timers: [] };
 let tripWatch = null;
+let fuelWatch = null;
 
 function consLater(ms, fn) {
     cons.timers.push(setTimeout(fn, ms));
@@ -335,12 +338,15 @@ function consValue() {
 
 function consUpdate() {
     const v = consValue();
-    const want = consMode !== 'off' && (shown || warmVisible) && v !== null;
+    const panelUp = consMode !== 'off' && (shown || warmVisible);
+    if (fuelWatch) fuelWatch.active(panelUp);
+    const want = panelUp && (v !== null || cons.now !== null);
     if (want) {
-        const key = v + cons.unit;
+        const st = { now: cons.now === null ? null : Math.round(cons.now * 10) / 10, standing: cons.standing, avg: v };
+        const key = JSON.stringify(st);
         if (key !== cons.drawn) {
             cons.drawn = key;
-            cr.pixels(consLayer, null, consView.render(v, cons.unit));
+            cr.pixels(consLayer, null, consView.render(st));
         }
         if (cons.visible) return;
         cons.timers.forEach(clearTimeout);
@@ -364,6 +370,12 @@ function onAvg(a) {
     cons.unit = a.unit;
     consUpdate();
     if (changed) broadcast();
+}
+
+function onLive(l) {
+    cons.now = l.now;
+    cons.standing = l.standing;
+    consUpdate();
 }
 
 function setConsumption(v) {
@@ -548,7 +560,7 @@ function status() {
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
         panel: panel,
         dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
-        consumption: { mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, shown: cons.visible }
+        consumption: { mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible }
     };
 }
 
@@ -666,6 +678,7 @@ const control = startControl(arg('ctl') || '/dev/shm/boika-badge/ctl.sock');
 cr.connect();
 temps = engine.watch(onTemps, log);
 tripWatch = trip.watch(onAvg, log);
+fuelWatch = fuel.watch(onLive, log);
 dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
     pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
     hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
@@ -682,6 +695,7 @@ function stop() {
     temps.stop();
     dpfWatch.stop();
     tripWatch.stop();
+    fuelWatch.stop();
     cons.timers.forEach(clearTimeout);
     try {
         cr.set(stripes, { visible: false });

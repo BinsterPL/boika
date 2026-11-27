@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Draws the average consumption panel ("ŚREDNIE SPALANIE  ∅ 7,4  l/100 km") into
-// an RGBA buffer (straight alpha), in the place of the cluster's own consumption
-// widget, which the cluster hides while the badge is on the panel.
+// Draws the consumption panel into an RGBA buffer (straight alpha), in the place
+// of the cluster's own consumption widget, which the cluster hides while the
+// badge is on the panel:
+//
+//      TERAZ  |  ŚREDNIO          (POSTÓJ l/h when standing)
+//       5,2   |    7,4
+//      [===-] |   M stripes       live value on a 0-20 bar in M colours
+//         l/100 km
 'use strict';
 
 const zlib = require('zlib');
@@ -10,14 +15,15 @@ const gfx = require('./consgfx.js');
 const W = gfx.width;
 const H = gfx.height;
 const VALUE = [242, 244, 248];
-const SYM = [170, 176, 188];
-const SYM_GAP = 8;
+const GREY = [160, 166, 178];
+const M_COLOURS = [[0, 166, 230], [22, 58, 140], [226, 32, 44]];
+const BAR_MAX = 20;            // l/100 km (l/h when standing) for a full bar
 
 const unpack = function (s) { return zlib.inflateSync(Buffer.from(s, 'base64')); };
-const bases = {};
-Object.keys(gfx.bases).forEach(function (u) { bases[u] = unpack(gfx.bases[u]); });
+const base = unpack(gfx.base);
 const big = Object.assign({ px: unpack(gfx.big.data) }, gfx.big);
-const sym = Object.assign({ px: unpack(gfx.sym.data) }, gfx.sym);
+const labels = {};
+Object.keys(gfx.labels).forEach(function (k) { labels[k] = Object.assign({ px: unpack(gfx.labels[k].data) }, gfx.labels[k]); });
 
 function over(buf, x, y, c, a) {
     if (x < 0 || y < 0 || x >= W || y >= H || a <= 0) return;
@@ -29,36 +35,67 @@ function over(buf, x, y, c, a) {
     buf[i + 3] = Math.round(oa * 255);
 }
 
-function width(atlas, s) {
+function textWidth(s) {
     let w = 0;
-    for (const ch of s) w += (atlas.glyphs[ch] || [0, 0, 0])[2];
+    for (const ch of s) w += (big.glyphs[ch] || [0, 0, 0])[2];
     return w;
 }
 
-/* Draws s with its baseline at y; x is the left edge of the first glyph's cell. */
-function draw(buf, atlas, s, x, y, colour) {
-    const top = y - atlas.baseline;
+/* s centred on cx, baseline at y. */
+function drawValue(buf, s, cx, y) {
+    let x = Math.round(cx - textWidth(s) / 2);
+    const top = y - big.baseline;
     for (const ch of s) {
-        const g = atlas.glyphs[ch];
+        const g = big.glyphs[ch];
         if (!g) continue;
-        for (let yy = 0; yy < atlas.height; yy++) {
+        for (let yy = 0; yy < big.height; yy++) {
             for (let xx = 0; xx < g[1]; xx++) {
-                const a = atlas.px[yy * atlas.width + g[0] + xx];
-                if (a) over(buf, x + xx - 1, top + yy, colour, a);
+                const a = big.px[yy * big.width + g[0] + xx];
+                if (a) over(buf, x + xx - 1, top + yy, VALUE, a);
             }
         }
         x += g[2];
     }
 }
 
-/* value in the car's unit (a number, or null for "--"); unit: 'l/100 km' | 'km/l' | 'mpg'. */
-function render(value, unit) {
-    const buf = Buffer.from(bases[unit] || bases['l/100 km']);
-    const s = typeof value === 'number' ? value.toFixed(1).replace('.', ',') : '--';
-    const sw = width(sym, '∅') + SYM_GAP;
-    const x0 = Math.round((W - (width(big, s) + sw)) / 2);
-    draw(buf, sym, '∅', x0, gfx.baseline, SYM);
-    draw(buf, big, s, x0 + sw, gfx.baseline, VALUE);
+function drawLabel(buf, l, cx, y) {
+    const x0 = Math.round(cx - l.width / 2);
+    const top = y - l.baseline;
+    for (let yy = 0; yy < l.height; yy++) {
+        for (let xx = 0; xx < l.width; xx++) {
+            const a = l.px[yy * l.width + xx];
+            if (a) over(buf, x0 + xx, top + yy, GREY, a);
+        }
+    }
+}
+
+function mColour(t) {
+    const s = Math.max(0, Math.min(1, t)) * (M_COLOURS.length - 1);
+    const i = Math.min(M_COLOURS.length - 2, Math.floor(s));
+    const f = s - i;
+    return M_COLOURS[i].map(function (c, k) { return Math.round(c + (M_COLOURS[i + 1][k] - c) * f); });
+}
+
+function fmt(v) {
+    if (typeof v !== 'number') return '--';
+    if (v >= 99.95) return '99+';
+    return v.toFixed(1).replace('.', ',');
+}
+
+/* state: { now: number|null, standing: bool, avg: number|null } */
+function render(state) {
+    const buf = Buffer.from(base);
+    drawLabel(buf, state.standing ? labels.idle : labels.now, gfx.col1, gfx.labelY);
+    drawValue(buf, fmt(state.now), gfx.col1, gfx.baseline);
+    drawValue(buf, fmt(state.avg), gfx.col2, gfx.baseline);
+    if (typeof state.now === 'number') {
+        const b = gfx.bar;
+        const fill = b[0] + Math.round((b[1] - b[0]) * Math.max(0, Math.min(1, state.now / BAR_MAX)));
+        for (let x = b[0]; x < fill; x++) {
+            const c = mColour((x - b[0]) / (b[1] - b[0]));
+            for (let y = b[2]; y <= b[3]; y++) over(buf, x, y, c, 255);
+        }
+    }
     return buf;
 }
 

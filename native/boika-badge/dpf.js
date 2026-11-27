@@ -23,14 +23,8 @@
 //   onEvent(e)  'start' | 'done' | 'interrupted'
 'use strict';
 
-const someipq = require('./someipq.js');
-const { ReadOnlyDiag } = require('./readonly-diag.js');
+const ddelink = require('./ddelink.js');
 const { DidReader } = require('./dids.js');
-
-const TASU = 'com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu';
-const ENTRIES = {
-    [TASU]: { instances: 'SystemFunctionsInternalTasuInst1', methods: ['sendTasuRequest'], broadcasts: ['sendTasuResponse'] }
-};
 const DDE = 0x12;
 // B47 / B57 DDE SGBD indexes (D70BX7A0 / D75BX7A0 / D83BX7C0), from apps/service.
 const DDE_INDEXES = ['0F1F70', '0F1F80', '0F1F90', '0F1FA0', '0F1FE8', '0F1FF0', '0F1FF4', '0F1FF8', '0F2670', '0F2674', '0F2678', '0F267C'];
@@ -55,11 +49,6 @@ function watch(onState, onEvent, log, opts) {
     const pollMs = o.pollMs || POLL_MS;
     const hotMs = o.hotMs || POLL_HOT_MS;
     const holdMs = o.holdMs != null ? o.holdMs : REGEN_HOLD_MS;
-    const dlog = {
-        info: function (m) { log('DPF: ' + m); },
-        warn: function (m) { log('DPF: ' + m); },
-        error: function (m) { log('DPF: ' + m); }
-    };
     const s = { status: 'starting', index: null, temp: null, soot: null, regens: null, sinceKm: null, avgKm: null, regen: false, frac: null };
     let link = null;
     let reader = null;
@@ -182,28 +171,18 @@ function watch(onState, onEvent, log, opts) {
         });
     }
 
-    try {
-        link = new ReadOnlyDiag(someipq.signalsFor(ENTRIES), dlog);
-    } catch (e) {
-        s.status = 'no-link';
-        log('DPF: niedostepny: ' + e.message);
-        emit();
-        return { stop: function () {}, wake: function () {} };
-    }
-    reader = new DidReader(link, { ecu: DDE });
     emit();
-    link.init().then(function () {
-        if (stopped) return;
-        if (!link.ready) {
-            s.status = 'no-link';
-            log('DPF: niedostepny: ' + (link.error || 'brak lacza diagnostycznego'));
-            emit();
-            return;
-        }
-        identify();
+    ddelink.get(log).ready.then(function (l) {
+        link = l;
+        reader = new DidReader(link, { ecu: DDE });
+        if (!stopped) identify();
+    }, function (e) {
+        s.status = 'no-link';
+        log('DPF: niedostepny: ' + (e && e.message ? e.message : e));
+        emit();
     });
     return {
-        stop: function () { stopped = true; clearTimeout(timer); link.cancel(); },
+        stop: function () { stopped = true; clearTimeout(timer); },
         /* The engine is running again: ask the DDE now instead of after a pause. */
         wake: function () { if (link) link.wake(DDE); }
     };
