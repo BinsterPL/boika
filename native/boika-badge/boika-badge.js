@@ -13,7 +13,9 @@
 // Warm-up bar (warmup, on by default): after a cold start a bar under the
 // badge shows the oil temperature (the coolant's if the car sends no oil
 // value) until warmThreshold (75 C), then "SILNIK GOTOWY" for 6 s. Not shown
-// when the engine is already warm.
+// when the engine is already warm. After a stop (the head unit slept, or the
+// oil went cold again) it comes back like at a start, and so does the badge
+// in "start" mode.
 //
 // DPF (dpf, on by default, B47 / B57 diesels only): while the particulate
 // filter regenerates, the bar shows "WYPALANIE" and how much soot is burnt;
@@ -330,6 +332,10 @@ function warmHide(phase) {
 
 function warmStep() {
     const r = warmReading();
+    if (r && warm.phase === 'done' && r.temp <= REARM_BELOW) {
+        log('olej znow zimny (' + r.label + ' ' + r.temp + ' C), pasek rozgrzewania gotowy');
+        warm.phase = 'wait';
+    }
     if (!r || warm.phase === 'off' || warm.phase === 'done' || warm.phase === 'ready') return;
     if (warm.phase === 'wait') {
         if (r.temp >= WARM_TH) {
@@ -384,7 +390,48 @@ function setDpf(on) {
     broadcast();
 }
 
+/* ---- a new drive without a restart of the head unit ----
+ * After a stop of an hour or two the head unit usually sleeps instead of
+ * shutting down and wakes with this service still running, so a new drive is
+ * seen by: the clock jumping while asleep, no valid temperature for a long
+ * time, or (in case neither shows) the oil cold again. */
+const WAKE_CHECK_MS = parseInt(process.env.BOIKA_WAKE_CHECK_MS, 10) || 5000;
+const WAKE_GAP_MS = parseInt(process.env.BOIKA_WAKE_GAP_MS, 10) || 120000;
+const NO_READING_MS = parseInt(process.env.BOIKA_NO_READING_MS, 10) || 10 * 60000;
+const REARM_BELOW = WARM_TH - 25;            // oil this cold again = a cold start
+let lastTick = Date.now();
+let lastValidAt = null;
+
+function newDrive(why) {
+    log('nowa jazda (' + why + ')');
+    if (warm.phase !== 'off') {
+        clearTimeout(readyTimer);
+        readyTimer = null;
+        warm.phase = 'wait';
+        warm.oil = null;                     // values from before the stop are stale
+        warm.coolant = null;
+        warm.drawn = null;
+        slotUpdate();
+    }
+    if (mode === 'start') show(startSeconds);
+    if (dpfWatch) dpfWatch.wake();
+    broadcast();
+}
+
+const wakeTimer = setInterval(function () {
+    const now = Date.now();
+    if (now - lastTick > WAKE_GAP_MS) newDrive('wybudzenie po ' + Math.round((now - lastTick) / 60000) + ' min');
+    lastTick = now;
+}, WAKE_CHECK_MS);
+
 function onTemps(t) {
+    if (t.oil !== null || t.coolant !== null) {
+        const now = Date.now();
+        if (lastValidAt !== null && now - lastValidAt > NO_READING_MS) {
+            newDrive('brak odczytu przez ' + Math.round((now - lastValidAt) / 60000) + ' min');
+        }
+        lastValidAt = now;
+    }
     // the engine unit answers again once the car is awake
     if (dpfWatch && warm.coolant === null && t.coolant !== null) dpfWatch.wake();
     warm.oil = t.oil;
@@ -554,6 +601,7 @@ function stop() {
     clearTimeout(readyTimer);
     warmTimers.forEach(clearTimeout);
     clearTimeout(dpfUi.timer);
+    clearInterval(wakeTimer);
     temps.stop();
     dpfWatch.stop();
     try {

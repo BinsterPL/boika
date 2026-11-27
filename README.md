@@ -36,7 +36,8 @@ Pasek rozgrzewania pojawia się i znika w ten sam sposób.
 
 Po **zimnym** starcie pod napisem pojawia się pasek „OLEJ 34°C”, który wypełnia się
 w kolorach M aż do 75°C. Wtedy na 6 s pokazuje „SILNIK GOTOWY ✓” i znika. Gdy silnik
-jest już ciepły, pasek się nie pokazuje. Jeśli auto nie podaje temperatury oleju,
+jest już ciepły, pasek się nie pokazuje. Po postoju (np. godzina, dwie) pasek wraca przy następnej jeździe,
+jeśli olej zdążył ostygnąć, a napis w trybie „Tylko po starcie” znowu wita. Jeśli auto nie podaje temperatury oleju,
 pasek używa temperatury płynu („PŁYN”).
 
 Temperatura jest czytana z sygnałów auta (`de.bmw.infotainment.vehicle.CDS`,
