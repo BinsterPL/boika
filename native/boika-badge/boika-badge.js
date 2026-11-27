@@ -185,7 +185,7 @@ const warmLayer = cr.image({
 // Where the cluster's consumption widget is (measured on an F44 cluster photo).
 const consLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 8,
-    x: Math.round(num('cons-x', 'consX', 1520)), y: Math.round(num('cons-y', 'consY', 262)),
+    x: Math.round(num('cons-x', 'consX', 1490)), y: Math.round(num('cons-y', 'consY', 262)),
     w: consView.width, h: consView.height, iw: consView.width, ih: consView.height,
     sampling: 'nearest', visible: 0
 });

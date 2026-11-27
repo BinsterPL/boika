@@ -4,10 +4,9 @@
 // badge is on the panel. No box, like the cluster's own figures:
 //
 //          18,0
-//     l/100 km  teraz        (l/h  postój when standing)
+//        l/100 km            (l/h when standing)
 //        ▬▬▬▬▬▬▬▬            M stripes
-//         ∅ 7,4
-//        średnio
+//         ∅ 7,4              trip computer's average
 'use strict';
 
 const zlib = require('zlib');
@@ -76,7 +75,6 @@ function render(state) {
     drawText(buf, big, fmt(state.now), cx, gfx.pos.value);
     drawLabel(buf, state.standing ? labels.idle : labels.now, cx, gfx.pos.unit);
     drawText(buf, mid, '∅ ' + fmt(state.avg), cx, gfx.pos.avg);
-    drawLabel(buf, labels.avg, cx, gfx.pos.avgLabel);
     return buf;
 }
 

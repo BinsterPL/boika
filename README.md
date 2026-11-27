@@ -61,17 +61,17 @@ gdy napis zniknie.
 Dopóki napis albo pasek jest na zegarach, auto chowa swoje okno ze spalaniem. Dlatego
 BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 
-- duże **spalanie chwilowe** z podpisem „l/100 km teraz”, odświeżane co pół sekundy
-  i wygładzone przez około sekundę. Na postoju (poniżej 5 km/h) w l/h z podpisem „l/h postój”.
+- duże **spalanie chwilowe** z podpisem „l/100 km”, odświeżane co pół sekundy
+  i wygładzone przez około sekundę. Na postoju (poniżej 5 km/h) w l/h.
   Liczone z zużycia paliwa podawanego przez sterownik silnika (ten sam kanał diagnostyczny
   tylko do odczytu co DPF) i prędkości auta,
 - paski M,
-- **∅ średnie spalanie** z komputera pokładowego (`KombiIF.statusBordcomputerAverage`),
+- **∅ średnie spalanie** (duża liczba pod paskami) z komputera pokładowego (`KombiIF.statusBordcomputerAverage`),
   odczytywane co 2 s, trasa 1 albo 2 do wyboru w kafelku.
 
 Gdy napis znika, okno też znika i wraca fabryczne. Odczyt działa szybko tylko wtedy,
 gdy okno jest widoczne. Pozycję można zmienić w `/var/opt/boika-badge.json`
-(`consX`, `consY`, domyślnie 1520 i 262).
+(`consX`, `consY`, domyślnie 1490 i 262).
 
 ## Wskaźnik wypalania DPF (diesle B47 / B57, np. 218d)
 
