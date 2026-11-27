@@ -1,9 +1,9 @@
 {
   "id": "boika-badge",
   "kind": "tool",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "title": "BOIKA badge",
-  "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster: welcome animation, modes (always, after start, off) and an engine warm-up bar.",
+  "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster: welcome animation, modes (always, after start, off), an engine warm-up bar and a DPF regeneration indicator (B47/B57 diesels, read-only diagnostics).",
   "mguHmi": [
     "ID7"
   ],
@@ -35,6 +35,30 @@
     },
     {
       "path": "font.js",
+      "mode": "0644"
+    },
+    {
+      "path": "someipq.js",
+      "mode": "0644"
+    },
+    {
+      "path": "dpf.js",
+      "mode": "0644"
+    },
+    {
+      "path": "diag.js",
+      "mode": "0644"
+    },
+    {
+      "path": "readonly-diag.js",
+      "mode": "0644"
+    },
+    {
+      "path": "dids.js",
+      "mode": "0644"
+    },
+    {
+      "path": "LICENSE-idrive7-apps.txt",
       "mode": "0644"
     }
   ],

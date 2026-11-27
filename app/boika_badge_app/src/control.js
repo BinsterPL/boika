@@ -8,8 +8,11 @@
  *
  *   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
  *                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
+ *                    | {"cmd":"dpf","on":true|false}
  *   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
- *                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null}
+ *                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null,
+ *                     "panel":{...},"dpf":{on,status,index,temp,soot,regens,sinceKm,avgKm,
+ *                     regen,frac,phase,last}}
  *
  * The reconnecting socket follows LineSocket in Brusk-eng/carplay-map-cluster
  * (app/carplay_map_toggle/src/control.js, GPL-3.0-or-later).
@@ -38,6 +41,49 @@ const PANEL_LABELS = {
     loading: 'zegary: ładowanie',
     loaded: 'zegary: ładowanie'
 };
+
+/* 12.3 -> "12,3" */
+function dec(n, digits) {
+    return n.toFixed(digits).replace('.', ',');
+}
+
+/* The DPF line of the page. */
+function dpfLine(d) {
+    if (!d) {
+        return 'DPF: …';
+    }
+    if (d.on === false) {
+        return 'DPF: wskaźnik wyłączony';
+    }
+    switch (d.status) {
+    case 'no-link':
+        return 'DPF: brak dostępu do diagnostyki';
+    case 'no-answer':
+        return 'DPF: sterownik silnika nie odpowiada (zapłon wyłączony?)';
+    case 'not-diesel':
+        return `DPF: nieobsługiwany sterownik silnika (${d.index || '?'})`;
+    case 'ok':
+        break;
+    default:
+        return 'DPF: łączenie ze sterownikiem silnika…';
+    }
+    const soot = typeof d.soot === 'number' ? `sadza ${dec(d.soot, 1)} g` : 'sadza --';
+    if (d.regen) {
+        const pct = typeof d.frac === 'number' ? ` · ${Math.round(d.frac * 100)}%` : '';
+        return `DPF: WYPALANIE · ${soot}${pct} · nie gaś silnika`;
+    }
+    let text = `DPF: ${soot}`;
+    if (typeof d.sinceKm === 'number') {
+        text += ` · ${Math.round(d.sinceKm)} km od wypalenia`;
+        if (typeof d.avgKm === 'number' && d.avgKm > 0) {
+            text += ` (zwykle co ${d.avgKm})`;
+        }
+    }
+    if (d.last && d.last.result === 'interrupted' && Date.now() - d.last.at < 2 * 3600 * 1000) {
+        text += ' · ostatnie przerwane';
+    }
+    return text;
+}
 
 class BadgeControl extends EventEmitter {
     /* options: ctlPath, retryMs, log ({info, warn}). Emits 'change'. */
@@ -90,6 +136,16 @@ class BadgeControl extends EventEmitter {
     /* Flips the warm-up bar on or off. */
     toggleWarmup() {
         this._send({ cmd: 'warmup', on: !this.warmupOn() });
+    }
+
+    /* Flips the DPF indicator on or off. */
+    toggleDpf() {
+        const d = this.status && this.status.dpf;
+        this._send({ cmd: 'dpf', on: !(d && d.on !== false) });
+    }
+
+    dpfText() {
+        return this.connected() && this.status ? dpfLine(this.status.dpf) : '';
     }
 
     warmupOn() {
@@ -196,4 +252,4 @@ class BadgeControl extends EventEmitter {
     }
 }
 
-module.exports = { BadgeControl, CTL_PATH, MODE_LABELS };
+module.exports = { BadgeControl, CTL_PATH, MODE_LABELS, dpfLine };

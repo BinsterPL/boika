@@ -15,16 +15,24 @@
 // value) until warmThreshold (75 C), then "SILNIK GOTOWY" for 6 s. Not shown
 // when the engine is already warm.
 //
+// DPF (dpf, on by default, B47 / B57 diesels only): while the particulate
+// filter regenerates, the bar shows "WYPALANIE" and how much soot is burnt;
+// then "DPF WYPALONY" (or "WYPALANIE PRZERWANE" when it was cut short) for a
+// few seconds. Read-only diagnostics of the engine unit: see dpf.js. A
+// regeneration takes the bar's place before the warm-up.
+//
 // Control socket for the iDrive app: /dev/shm/boika-badge/ctl.sock, one JSON
 // object per line.
 //   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
 //                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
+//                    | {"cmd":"dpf","on":true|false}
 //   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
-//                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null}
+//                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null,
+//                     "panel":{state,reason}|null,"dpf":{on,status,temp,soot,regen,frac,...}}
 //
 // Options override the file: node boika-badge.js [--x N] [--y N] [--w N] [--h N]
 //   [--opacity 0-1] [--mode M] [--start-seconds N] [--warmup on|off]
-//   [--warm-threshold N] [--socket PATH] [--ctl PATH] [--grid]
+//   [--warm-threshold N] [--dpf on|off] [--socket PATH] [--ctl PATH] [--grid]
 // --grid also draws a calibration grid (lines every 100 px) until Ctrl+C.
 'use strict';
 
@@ -96,6 +104,8 @@ let startSeconds = Math.max(3, Math.round(num('start-seconds', 'startSeconds', 3
 let warmEnabled = arg('warmup') !== undefined ? arg('warmup') !== 'off' : conf.warmup !== false;
 const WARM_TH = Math.round(num('warm-threshold', 'warmThreshold', 75));
 const READY_MS = 6000;
+const DPF_NOTE_MS = 8000;      // "DPF WYPALONY" / "WYPALANIE PRZERWANE" stays this long
+let dpfEnabled = arg('dpf') !== undefined ? arg('dpf') !== 'off' : conf.dpf !== false;
 
 function unpack(part) {
     const px = zlib.inflateSync(Buffer.from(part.data, 'base64'));
@@ -151,6 +161,7 @@ const text = partLayer(image.text, 10, 0);
 
 const warmbar = require('./warmbar.js');
 const engine = require('./engine.js');
+const dpf = require('./dpf.js');
 const warmLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 9,
     x: Math.round(PANEL_W / 2 - warmbar.width / 2), y: Y + H + 2,
@@ -243,29 +254,56 @@ function updatePoll() {
     temps.setPoll(busy ? engine.POLL_FAST_MS : POLL_SLOW_MS);
 }
 
-/* The bar fades in and out like the badge, on its own timers. */
+/* ---- the bar under the badge: DPF first, then the warm-up ---- */
+// It fades in and out like the badge, on its own timers.
 let warmTimers = [];
 let warmVisible = false;
+const dpfUi = { phase: null, timer: null };      // phase: null | 'regen' | 'done' | 'cut'
+let dpfState = { status: 'starting' };
+let dpfLast = null;                               // { result: 'done' | 'interrupted', at: ms }
+let dpfWatch = null;
 
 function warmLater(ms, fn) {
     warmTimers.push(setTimeout(fn, ms));
 }
 
-function warmShow() {
-    if (warmVisible) return;
-    warmTimers.forEach(clearTimeout);
-    warmTimers = [];
-    warmVisible = true;
-    cr.set(warmLayer, { opacity: 0, visible: true });
-    fade([warmLayer], 0, 1, FADE_IN_MS, warmLater);
+function slotContent() {
+    if (dpfEnabled && dpfUi.phase === 'regen') {
+        const f = typeof dpfState.frac === 'number' ? Math.round(dpfState.frac * 50) / 50 : null;
+        return { dpf: 'regen', frac: f };
+    }
+    if (dpfEnabled && dpfUi.phase) return { dpf: dpfUi.phase };
+    if (warm.phase === 'ready') return { ready: true };
+    if (warm.phase === 'warming') {
+        const r = warmReading();
+        if (r) return { label: r.label, temp: Math.round(r.temp), threshold: WARM_TH };
+    }
+    return null;
+}
+
+function slotUpdate() {
+    const c = slotContent();
+    if (c) {
+        warmDraw(c);
+        if (warmVisible) return;
+        warmTimers.forEach(clearTimeout);
+        warmTimers = [];
+        warmVisible = true;
+        cr.set(warmLayer, { opacity: 0, visible: true });
+        fade([warmLayer], 0, 1, FADE_IN_MS, warmLater);
+    } else if (warmVisible) {
+        warmTimers.forEach(clearTimeout);
+        warmTimers = [];
+        warmVisible = false;
+        fade([warmLayer], 1, 0, FADE_OUT_MS, warmLater, function () { cr.set(warmLayer, { visible: false }); });
+    }
 }
 
 function showReady() {
     warm.phase = 'ready';
-    warmDraw({ ready: true });
-    warmShow();
     clearTimeout(readyTimer);
     readyTimer = setTimeout(function () { warmHide('done'); }, READY_MS);
+    slotUpdate();
     broadcast();
 }
 
@@ -286,13 +324,8 @@ function warmHide(phase) {
     clearTimeout(readyTimer);
     readyTimer = null;
     warm.phase = phase;
+    slotUpdate();
     broadcast();
-    warmTimers.forEach(clearTimeout);
-    warmTimers = [];
-    const off = function () { cr.set(warmLayer, { visible: false }); };
-    if (warmVisible) fade([warmLayer], 1, 0, FADE_OUT_MS, warmLater, off);
-    else off();
-    warmVisible = false;
 }
 
 function warmStep() {
@@ -307,8 +340,7 @@ function warmStep() {
         }
         log('zimny start (' + r.label + ' ' + r.temp + ' C), pokazuje pasek rozgrzewania');
         warm.phase = 'warming';
-        warmDraw({ label: r.label, temp: Math.round(r.temp), threshold: WARM_TH });
-        warmShow();
+        slotUpdate();
         broadcast();
         return;
     }
@@ -316,11 +348,45 @@ function warmStep() {
         log('silnik gotowy (' + r.label + ' ' + r.temp + ' C)');
         showReady();
     } else {
-        warmDraw({ label: r.label, temp: Math.round(r.temp), threshold: WARM_TH });
+        slotUpdate();
     }
 }
 
+/* ---- DPF ---- */
+function dpfNote(phase) {
+    clearTimeout(dpfUi.timer);
+    dpfUi.phase = phase;
+    dpfUi.timer = phase === 'done' || phase === 'cut'
+        ? setTimeout(function () { dpfUi.phase = null; slotUpdate(); broadcast(); }, DPF_NOTE_MS) : null;
+    slotUpdate();
+    broadcast();
+}
+
+function onDpfState(st) {
+    const was = JSON.stringify(dpfState);
+    dpfState = st;
+    if (dpfUi.phase === 'regen') slotUpdate();
+    if (JSON.stringify(st) !== was) broadcast();
+}
+
+function onDpfEvent(e) {
+    if (e === 'start') dpfNote('regen');
+    else if (e === 'done') { dpfLast = { result: 'done', at: Date.now() }; dpfNote('done'); }
+    else if (e === 'interrupted') { dpfLast = { result: 'interrupted', at: Date.now() }; dpfNote('cut'); }
+    else dpfNote(null);
+}
+
+function setDpf(on) {
+    dpfEnabled = !!on;
+    saveConfig({ dpf: dpfEnabled });
+    log('wskaznik DPF: ' + (dpfEnabled ? 'wl' : 'wyl'));
+    slotUpdate();
+    broadcast();
+}
+
 function onTemps(t) {
+    // the engine unit answers again once the car is awake
+    if (dpfWatch && warm.coolant === null && t.coolant !== null) dpfWatch.wake();
     warm.oil = t.oil;
     warm.coolant = t.coolant;
     const r = warmReading();
@@ -360,7 +426,8 @@ function status() {
     return {
         ev: 'status', mode: mode, shown: shown, startSeconds: startSeconds,
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
-        panel: panel
+        panel: panel,
+        dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState)
     };
 }
 
@@ -385,6 +452,8 @@ function onCommand(m) {
         show(mode === 'always' ? 0 : PREVIEW_SECONDS);
     } else if (m.cmd === 'warmup') {
         setWarmup(m.on);
+    } else if (m.cmd === 'dpf') {
+        setDpf(m.on);
     }
 }
 
@@ -473,13 +542,20 @@ cr.on('error', function (e) { log('blad: ' + (e && e.message ? e.message : e)); 
 const control = startControl(arg('ctl') || '/dev/shm/boika-badge/ctl.sock');
 cr.connect();
 temps = engine.watch(onTemps, log);
+dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
+    pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
+    hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
+    holdMs: num('dpf-hold', 'dpfHoldMs', -1) >= 0 ? num('dpf-hold', 'dpfHoldMs', -1) : undefined
+});
 updatePoll();
 
 function stop() {
     clearTimers();
     clearTimeout(readyTimer);
     warmTimers.forEach(clearTimeout);
+    clearTimeout(dpfUi.timer);
     temps.stop();
+    dpfWatch.stop();
     try {
         cr.set(stripes, { visible: false });
         cr.set(text, { visible: false });

@@ -1,7 +1,7 @@
 # BOIKA badge (MGU Store)
 
 Srebrny napis **BOIKA** z paskami w kolorach M na górze zegarów (BMW iDrive 7 / MGU),
-z animacją powitania, wskaźnikiem rozgrzania silnika i kafelkiem w iDrive.
+z animacją powitania, wskaźnikiem rozgrzania silnika, wskaźnikiem wypalania DPF i kafelkiem w iDrive.
 Rysowany przez [cluster-render](https://github.com/robertnisipeanu/idrive-apps).
 
 ![podgląd](assets/preview.png)
@@ -24,9 +24,10 @@ W aplikacjach auta pojawia się **Napis BOIKA**. Na stronie:
 | Wyłączony | napisu nie ma |
 | Pokaż animację | odtwarza powitanie teraz |
 | Wskaźnik rozgrzania: wł./wył. | włącza lub wyłącza pasek rozgrzewania |
+| Wskaźnik DPF: wł./wył. | włącza lub wyłącza wskaźnik wypalania filtra |
 
-Aktywny tryb ma znaczek ✓, a wybór zostaje po restarcie auta. W linii stanu widać
-temperaturę oleju.
+Aktywny tryb ma znaczek ✓, a wybór zostaje po restarcie auta. W liniach stanu widać
+temperaturę oleju oraz sadzę w filtrze i kilometry od ostatniego wypalania.
 
 Przy każdym pokazaniu cały napis łagodnie się rozjaśnia (1 s), bez ruchu, i tak samo łagodnie gaśnie.
 Pasek rozgrzewania pojawia się i znika w ten sam sposób.
@@ -52,6 +53,25 @@ same chowają takie warstwy), w kafelku widać „zegary: zajęte”.
 **Uwaga:** dopóki napis jest na ekranie, zegary chowają fabryczny widżet multimediów
 (tak działa warstwa `panel` w cluster-render). W trybie „Tylko po starcie” widżet wraca,
 gdy napis zniknie.
+
+## Wskaźnik wypalania DPF (diesle B47 / B57, np. 218d)
+
+Gdy filtr cząstek stałych się wypala, pod napisem pojawia się „WYPALANIE” z paskiem,
+który rośnie w miarę spalania sadzy. Na koniec przez 8 s widać „DPF WYPALONY ✓”.
+Jeśli wypalanie zostało przerwane (np. zgaszony silnik albo koniec trasy), pojawia się
+„WYPALANIE PRZERWANE” na pomarańczowo. Wtedy warto przy najbliższej okazji pojechać
+dłuższą trasę. W kafelku widać ilość sadzy, kilometry od ostatniego wypalania
+i postęp w procentach.
+
+Dane pochodzą ze sterownika silnika (DDE) przez diagnostykę głowicy, **tylko do odczytu**.
+Moduł `readonly-diag.js` przepuszcza wyłącznie odczyty (UDS 0x22) i blokuje wszystko
+inne (zapisy, resety, kasowanie błędów), zanim opuści to głowicę. Sterownik nie podaje
+wprost, że trwa wypalanie, więc wskaźnik zgaduje to po temperaturze przed filtrem
+(ponad 500°C przez minutę). Zakończenie potwierdza licznik wypaleń. Szybka jazda bez
+wypalania nie zostawia komunikatu.
+
+Gdy auto nie ma B47 / B57 albo jego sterownik nie jest na liście, kafelek pokazuje
+„nieobsługiwany sterownik silnika (kod)”. Ten kod przyda się, żeby go dopisać.
 
 ## Lepsza mapa CarPlay na zegarach (Brusk-eng)
 
@@ -95,8 +115,10 @@ Logi: `journalctl -u boika-badge -n 30`.
 
 ## Licencje
 
-- `native/boika-badge/` (usługa): MIT. Odczyt temperatury (`engine.js`) wzorowany na
-  `oapgen` i `car_vitals` z [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT).
+- `native/boika-badge/` (usługa): MIT. Odczyt temperatury (`engine.js`, `someipq.js`) wzorowany na
+  `oapgen`, `signals.js` i `car_vitals` z [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT).
+  `diag.js`, `readonly-diag.js` i `dids.js` pochodzą bez zmian z tego repo, a identyfikatory DPF
+  z jego aplikacji `service` (MIT, `LICENSE-idrive7-apps.txt`).
   Znaki paska (`font.js`) z czcionki DejaVu Sans (licencja Bitstream Vera).
 - `app/boika_badge_app/` (kafelek w iDrive): GPL-3.0-or-later (`LICENSE-GPL-3.0.txt`).
   Cykl życia apki pochodzi z `carplay_map_toggle` z

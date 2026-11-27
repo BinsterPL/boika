@@ -45,6 +45,28 @@
             }
           ]
         },
+        "21": {
+          "type": "label",
+          "name": "bkDpfStatus",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "DPF: …",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "31": {
           "type": "button",
           "name": "bkAlways",
@@ -150,6 +172,28 @@
             {
               "Text": {
                 "value": "Wskaźnik rozgrzania: wł.",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "36": {
+          "type": "button",
+          "name": "bkDpf",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Wskaźnik DPF: wł.",
                 "type": "Text"
               }
             }

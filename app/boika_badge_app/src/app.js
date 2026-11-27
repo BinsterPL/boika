@@ -31,13 +31,16 @@ const logger = logging.getSDKLogger();
 
 const STATE_NAME = 'ST_OnlineApps_BoikaBadge';
 const STATUS_NAME = 'bkStatus';
+const DPF_STATUS_NAME = 'bkDpfStatus';
 const BUTTONS = [
     { name: 'bkAlways', mode: 'always', label: () => 'Zawsze widoczny' },
     { name: 'bkStart', mode: 'start', label: (s) => `Tylko po starcie (${(s && s.startSeconds) || 30} s)` },
     { name: 'bkOff', mode: 'off', label: () => 'Wyłączony' },
     { name: 'bkPreview', mode: null, label: () => 'Pokaż animację' },
     { name: 'bkWarmup', mode: null, warmup: true,
-        label: (s) => `Wskaźnik rozgrzania: ${s && s.warmup === false ? 'wył.' : 'wł.'}` }
+        label: (s) => `Wskaźnik rozgrzania: ${s && s.warmup === false ? 'wył.' : 'wł.'}` },
+    { name: 'bkDpf', mode: null, dpf: true,
+        label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` }
 ];
 const PRESS_DEDUPE_MS = 400;
 
@@ -117,7 +120,7 @@ class BoikaBadgeApp extends OnlineApp {
         if (!this._state) {
             return Promise.reject(new Error(`uiDescription has no ${STATE_NAME}`));
         }
-        const names = [STATUS_NAME].concat(BUTTONS.map((b) => b.name));
+        const names = [STATUS_NAME, DPF_STATUS_NAME].concat(BUTTONS.map((b) => b.name));
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
@@ -128,6 +131,8 @@ class BoikaBadgeApp extends OnlineApp {
                 this._control.setMode(b.mode);
             } else if (b.warmup) {
                 this._control.toggleWarmup();
+            } else if (b.dpf) {
+                this._control.toggleDpf();
             } else {
                 this._control.preview();
             }
@@ -283,6 +288,7 @@ class BoikaBadgeApp extends OnlineApp {
             return;
         }
         this._write(STATUS_NAME, this._control.statusText());
+        this._write(DPF_STATUS_NAME, this._control.dpfText());
         const s = this._control.status;
         const current = this._control.mode();
         BUTTONS.forEach((b) => {

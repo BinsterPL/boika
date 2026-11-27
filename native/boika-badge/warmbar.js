@@ -2,6 +2,8 @@
 // Draws the warm-up bar into an RGBA buffer (straight alpha):
 //   warming:  "OLEJ 34°C"  [=====------]   bar in M colours up to the threshold
 //   ready:    "SILNIK GOTOWY ✓" (check mark in green), centred
+//   dpf:      "WYPALANIE"  [=====------]   soot burnt so far (no bar: "WYPALANIE DPF")
+//   done:     "DPF WYPALONY ✓";  cut:  "WYPALANIE PRZERWANE" in amber
 'use strict';
 
 const zlib = require('zlib');
@@ -13,6 +15,7 @@ const PAD = 2;               // each glyph has 2 px of outline room on both side
 const atlas = zlib.inflateSync(Buffer.from(font.data, 'base64'));
 const M_COLOURS = [[0, 166, 230], [22, 58, 140], [226, 32, 44]];   // light blue, dark blue, red
 const GREEN = [40, 210, 100];
+const AMBER = [255, 176, 32];
 
 function over(buf, x, y, r, g, b, a) {
     if (x < 0 || y < 0 || x >= W || y >= H || a <= 0) return;
@@ -83,9 +86,27 @@ function drawBar(buf, frac) {
 /* label: 'OLEJ' or 'PŁYN'; temp in degrees C or null; threshold in degrees C. */
 function render(state) {
     const buf = Buffer.alloc(W * H * 4);
+    const centred = function (s, tintFor) { drawText(buf, s, Math.round((W - textWidth(s)) / 2), 2, tintFor); };
+    const greenCheck = function (ch) { return ch === '✓' ? GREEN : null; };
     if (state.ready) {
-        const s = 'SILNIK GOTOWY ✓';
-        drawText(buf, s, Math.round((W - textWidth(s)) / 2), 2, function (ch) { return ch === '✓' ? GREEN : null; });
+        centred('SILNIK GOTOWY ✓', greenCheck);
+        return buf;
+    }
+    if (state.dpf === 'done') {
+        centred('DPF WYPALONY ✓', greenCheck);
+        return buf;
+    }
+    if (state.dpf === 'cut') {
+        centred('WYPALANIE PRZERWANE', function () { return AMBER; });
+        return buf;
+    }
+    if (state.dpf === 'regen') {
+        if (typeof state.frac !== 'number') {
+            centred('WYPALANIE DPF');
+        } else {
+            drawText(buf, 'WYPALANIE', 0, 2);
+            drawBar(buf, state.frac);
+        }
         return buf;
     }
     const t = typeof state.temp === 'number' ? String(Math.round(state.temp)) : '--';
