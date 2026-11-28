@@ -214,7 +214,9 @@ const consLayers = [consLive, consAvg];
 // the live figure is one: its font goes once, then each change is its string
 // alone (about 100 bytes, not a 97 KB image), so it can change smoothly and
 // often. A dark copy under it is its outline. Elsewhere the image path stays.
-const CONS_TEXT_MS = 500;      // the shown figure moves toward the reading this often
+const CONS_TEXT_MS = 500;
+// The live figure in green / red by the average (consColour in the config); white by default.
+const CONS_COLOUR = conf.consColour === true;      // the shown figure moves toward the reading this often
 const consText = { fill: 0, shadow: 0, timer: null, shown: null, str: null, tone: null, label: null };
 const WHITE_RGBA = [0.95, 0.96, 0.97, 1];
 
@@ -457,7 +459,7 @@ function consTextTick() {
         cr.setText(consText.fill, str);
         cr.setText(consText.shadow, str);
     }
-    const t = consView.tone({ now: shown, standing: cons.standing, avg: consValue() });
+    const t = CONS_COLOUR ? consView.tone({ now: shown, standing: cons.standing, avg: consValue() }) : null;
     if (t !== consText.tone) {
         consText.tone = t;
         const c = t === 'green' ? consView.GREEN : t === 'red' ? consView.RED : null;
@@ -481,9 +483,9 @@ function consDrawLive(now) {
     }
     const st = {
         now: cons.now === null ? null : Math.round(cons.now * 10) / 10,
-        standing: cons.standing, avg: consValue()
+        standing: cons.standing, avg: consValue(), plain: !CONS_COLOUR
     };
-    const key = [st.now, st.standing, consView.tone(st)].join('|');
+    const key = [st.now, st.standing, CONS_COLOUR ? consView.tone(st) : ''].join('|');
     if (key === cons.liveKey) return;
     const wait = cons.liveAt + CONS_LIVE_MS - Date.now();
     if (!now && cons.liveKey !== null && wait > 0) {

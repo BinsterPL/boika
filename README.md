@@ -70,8 +70,8 @@ BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 - **∅ średnie spalanie** (duża liczba pod paskami) z komputera pokładowego (`KombiIF.statusBordcomputerAverage`),
   odczytywane co 5 s, trasa 1 albo 2 do wyboru w kafelku.
 
-Duża liczba zmienia kolor: **zielony**, gdy palisz wyraźnie mniej niż średnia, **czerwony** przy
-mocnym gazie (ponad dwa razy średnia i ponad 12 l/100 km), biały pomiędzy.
+Duża liczba jest biała. Kolorowanie (zielony poniżej średniej, czerwony przy mocnym gazie) można
+włączyć w `/var/opt/boika-badge.json`: `"consColour": true`.
 
 Z cluster-render 0.8.11 lub nowszym duża liczba jest **tekstem rysowanym przez zegary**: czcionka
 idzie raz, a każda zmiana to tylko krótka wiadomość z liczbą (ok. 100 bajtów zamiast obrazka), więc

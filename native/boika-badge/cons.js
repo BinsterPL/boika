@@ -96,10 +96,10 @@ function canvas(y0, h) {
     return { buf: Buffer.from(base.slice(y0 * W * 4, (y0 + h) * W * 4)), y0: y0, h: h };
 }
 
-/* The live figure and its unit: W x SPLIT. state: { now, standing, avg } */
+/* The live figure and its unit: W x SPLIT. state: { now, standing, avg, plain (white, no colour) } */
 function renderLive(state) {
     const cv = canvas(0, SPLIT);
-    const t = tone(state);
+    const t = state.plain ? null : tone(state);
     drawText(cv, big, fmt(state.now), W / 2, gfx.pos.value, t === 'green' ? GREEN : t === 'red' ? RED : null);
     drawLabel(cv, state.standing ? labels.idle : labels.now, W / 2, gfx.pos.unit);
     return cv.buf;
