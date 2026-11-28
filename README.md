@@ -73,8 +73,11 @@ BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 Duża liczba zmienia kolor: **zielony**, gdy palisz wyraźnie mniej niż średnia, **czerwony** przy
 mocnym gazie (ponad dwa razy średnia i ponad 12 l/100 km), biały pomiędzy.
 
-Liczba i średnia są osobnymi warstwami, a liczba trafia na zegary najwyżej co 2 s i tylko gdy się
-zmieni, żeby nie obciążać jednostki (przy częstszym odświeżaniu zacinała się muzyka i mapa CarPlay).
+Z cluster-render 0.8.11 lub nowszym duża liczba jest **tekstem rysowanym przez zegary**: czcionka
+idzie raz, a każda zmiana to tylko krótka wiadomość z liczbą (ok. 100 bajtów zamiast obrazka), więc
+liczba płynnie dochodzi do nowej wartości co pół sekundy bez obciążania jednostki. Ze starszym
+cluster-render liczba jest obrazkiem wysyłanym najwyżej co 2 s (przy częstszym wysyłaniu obrazów
+zacinała się muzyka i mapa CarPlay). Średnia to osobna warstwa, wysyłana tylko przy zmianie.
 W tle, do kosztów tras, zużycie paliwa jest czytane co 10 s.
 
 Gdy napis znika, okno też znika i wraca fabryczne. Odczyt działa szybko tylko wtedy,

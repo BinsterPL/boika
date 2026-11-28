@@ -210,6 +210,34 @@ const consLive = consPart(0, consView.split);
 const consAvg = consPart(consView.split, consView.height - consView.split);
 const consLayers = [consLive, consAvg];
 
+// Where cluster-render has text layers (0.8.11 and later: its hello says text 1),
+// the live figure is one: its font goes once, then each change is its string
+// alone (about 100 bytes, not a 97 KB image), so it can change smoothly and
+// often. A dark copy under it is its outline. Elsewhere the image path stays.
+const CONS_TEXT_MS = 500;      // the shown figure moves toward the reading this often
+const consText = { fill: 0, shadow: 0, timer: null, shown: null, str: null, tone: null, label: null };
+const WHITE_RGBA = [0.95, 0.96, 0.97, 1];
+
+function consTextSetup() {
+    if (consText.fill || !cr.texts || typeof cr.text !== 'function' || typeof cr.font !== 'function') return;
+    const font = function (f) {
+        return cr.font({ target: 'panel', w: f.w, h: f.h, pixels: f.px, line: f.line, glyphs: f.glyphs });
+    };
+    const fs = font(consView.textShadow);
+    const ff = font(consView.textFont);
+    if (!fs || !ff) { log('tekst na zegarach: odmowa czcionki, zostaje obrazek'); return; }
+    const rect = {
+        target: 'panel', klass: 'overlay', x: CONS_X, y: CONS_Y + consView.textTop,
+        w: consView.width, h: consView.textH, max: 8, align: 'center', size: 0, text: '', visible: 0
+    };
+    consText.shadow = cr.text(Object.assign({}, rect, { font: fs, z: 8, color: [0, 0, 0, 1] }));
+    consText.fill = cr.text(Object.assign({}, rect, { font: ff, z: 9, color: WHITE_RGBA }));
+    if (!consText.fill || !consText.shadow) { log('tekst na zegarach: odmowa warstwy, zostaje obrazek'); consText.fill = 0; return; }
+    consLayers.push(consText.shadow, consText.fill);
+    cons.liveKey = null;
+    log('spalanie na zywo jako tekst na zegarach');
+}
+
 let grid = null;
 let gridPx = null;
 if (GRID) {
@@ -404,6 +432,8 @@ function consUpdate() {
         cons.visible = false;
         clearTimeout(cons.liveTimer);
         cons.liveTimer = null;
+        clearTimeout(consText.timer);
+        consText.timer = null;
         fade(consLayers, 1, 0, FADE_OUT_MS, consLater, function () {
             consLayers.forEach(function (l) { cr.set(l, { visible: false }); });
         });
@@ -411,9 +441,44 @@ function consUpdate() {
     if (tripWatch) tripWatch.setPoll(want ? 5000 : clients.length ? 10000 : 30000);
 }
 
+/* Text mode: the unit as an image (only when it changes), the figure eased
+ * toward the reading every CONS_TEXT_MS, its colour by textStyle. */
+function consTextTick() {
+    consText.timer = null;
+    if (!cons.visible) return;
+    const target = cons.now;
+    if (target === null) consText.shown = null;
+    else if (consText.shown === null || Math.abs(target - consText.shown) > 15) consText.shown = target;
+    else consText.shown += (target - consText.shown) * 0.5;
+    const shown = consText.shown === null ? null : Math.round(consText.shown * 10) / 10;
+    const str = consView.fmt(shown);
+    if (str !== consText.str) {
+        consText.str = str;
+        cr.setText(consText.fill, str);
+        cr.setText(consText.shadow, str);
+    }
+    const t = consView.tone({ now: shown, standing: cons.standing, avg: consValue() });
+    if (t !== consText.tone) {
+        consText.tone = t;
+        const c = t === 'green' ? consView.GREEN : t === 'red' ? consView.RED : null;
+        cr.textStyle(consText.fill, { color: c ? [c[0] / 255, c[1] / 255, c[2] / 255, 1] : WHITE_RGBA });
+    }
+    if (cons.standing !== consText.label) {
+        consText.label = cons.standing;
+        cr.pixels(consLive, null, consView.renderLiveLabel(cons.standing));
+    }
+    if (shown !== null && target !== null && Math.abs(target - consText.shown) > 0.05) {
+        consText.timer = setTimeout(consTextTick, CONS_TEXT_MS);
+    }
+}
+
 /* The live figure, sent only when what it shows changes, and at most every
  * CONS_LIVE_MS (a change in between waits for its turn). */
 function consDrawLive(now) {
+    if (consText.fill) {
+        if (!consText.timer) consTextTick();
+        return;
+    }
     const st = {
         now: cons.now === null ? null : Math.round(cons.now * 10) / 10,
         standing: cons.standing, avg: consValue()
@@ -811,6 +876,7 @@ cr.on('ready', function () {
     if (grid) cr.pixels(grid, null, gridPx);
     cr.pixels(stripes, null, stripesPx);
     cr.pixels(text, null, textPx);
+    consTextSetup();
     if (firstReady) {
         firstReady = false;
         apply(true);
@@ -866,6 +932,7 @@ function stop() {
     clearTimeout(notes.timer);
     cons.timers.forEach(clearTimeout);
     clearTimeout(cons.liveTimer);
+    clearTimeout(consText.timer);
     try {
         cr.set(stripes, { visible: false });
         cr.set(text, { visible: false });

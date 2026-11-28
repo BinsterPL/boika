@@ -105,6 +105,21 @@ function renderLive(state) {
     return cv.buf;
 }
 
+/* Only the unit under the live figure (l/100 km, l/h): W x SPLIT, for when the
+ * figure itself is a text layer drawn by the cluster. */
+function renderLiveLabel(standing) {
+    const cv = canvas(0, SPLIT);
+    drawLabel(cv, standing ? labels.idle : labels.now, W / 2, gfx.pos.unit);
+    return cv.buf;
+}
+
+/* The fonts for the live figure as cluster text layers: { w, h, px (r8), line, glyphs } */
+const textFont = Object.assign({ px: unpack(gfx.textFont.data) }, gfx.textFont);
+const textShadow = Object.assign({ px: unpack(gfx.textShadow.data) }, gfx.textShadow);
+// where the text layers go in the panel: their line's top, so the baseline is where the image's is
+const TEXT_TOP = gfx.pos.value - 64;
+const TEXT_H = gfx.textFont.line;
+
 /* The M stripes and the average: W x (H - SPLIT). */
 function renderAvg(avg) {
     const cv = canvas(SPLIT, H - SPLIT);
@@ -117,4 +132,8 @@ function render(state) {
     return Buffer.concat([renderLive(state), renderAvg(state.avg)]);
 }
 
-module.exports = { render: render, renderLive: renderLive, renderAvg: renderAvg, tone: tone, width: W, height: H, split: SPLIT };
+module.exports = {
+    render: render, renderLive: renderLive, renderLiveLabel: renderLiveLabel, renderAvg: renderAvg, tone: tone, fmt: fmt,
+    textFont: textFont, textShadow: textShadow, textTop: TEXT_TOP, textH: TEXT_H, GREEN: GREEN, RED: RED,
+    width: W, height: H, split: SPLIT
+};
