@@ -153,6 +153,14 @@ class BadgeControl extends EventEmitter {
         this._send({ cmd: 'consumption', value: next });
     }
 
+    /* Live consumption read every 2 s -> 1 s -> 0.5 s -> 2 s. */
+    nextConsRate() {
+        const c = this.status && this.status.consumption;
+        const order = [2000, 1000, 500];
+        const next = order[(order.indexOf((c && c.readMs) || 2000) + 1) % order.length];
+        this._send({ cmd: 'consRate', ms: next });
+    }
+
     changePrice(delta) {
         this._send({ cmd: 'price', delta: delta });
     }

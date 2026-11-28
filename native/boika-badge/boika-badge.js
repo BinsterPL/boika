@@ -39,6 +39,7 @@
 //                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
 //                    | {"cmd":"dpf","on":true|false} | {"cmd":"consumption","value":"trip1"|"trip2"|"off"}
 //                    | {"cmd":"price","delta":0.05} | {"cmd":"price","value":6.49}
+//                    | {"cmd":"consRate","ms":2000|1000|500}
 //   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
 //                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null,
 //                     "panel":{state,reason}|null,"dpf":{on,status,temp,soot,regen,frac,...}}
@@ -199,7 +200,10 @@ const warmLayer = cr.image({
 // its own part to the cluster.
 const CONS_X = Math.round(num('cons-x', 'consX', 1490));
 const CONS_Y = Math.round(num('cons-y', 'consY', 262));
-const CONS_LIVE_MS = 2000;     // the live figure goes to the cluster at most this often
+const CONS_LIVE_MS = 2000;     // the live figure goes to the cluster at most this often (image path)
+// How often the engine unit's fuel rate is read while the panel shows (set in the app).
+const CONS_READ_CHOICES = [2000, 1000, 500];
+let consReadMs = CONS_READ_CHOICES.indexOf(conf.consReadMs) >= 0 ? conf.consReadMs : 2000;
 function consPart(y, h) {
     return cr.image({
         target: 'panel', klass: 'overlay', z: 8, x: CONS_X, y: CONS_Y + y,
@@ -412,7 +416,7 @@ function consValue() {
 function consUpdate() {
     const v = consValue();
     const panelUp = consMode !== 'off' && (shown || warmVisible);
-    if (fuelWatch) fuelWatch.rate(panelUp ? 2000 : 10000);
+    if (fuelWatch) fuelWatch.rate(panelUp ? consReadMs : 10000);
     const want = panelUp && (v !== null || cons.now !== null);
     if (want) {
         consDrawLive(false);
@@ -588,6 +592,14 @@ function setPrice(p) {
 }
 
 /* ---- average consumption, while the panel hides the cluster's own ---- */
+
+function setConsReadMs(ms) {
+    consReadMs = ms;
+    saveConfig({ consReadMs: ms });
+    log('odczyt spalania co ' + ms + ' ms');
+    consUpdate();
+    broadcast();
+}
 
 function setConsumption(v) {
     consMode = v;
@@ -775,7 +787,7 @@ function status() {
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
         panel: panel,
         dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
-        consumption: { mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
+        consumption: { readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
         battery: volts === null ? null : Math.round(volts * 100) / 100,
         trips: {
             price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),
@@ -811,6 +823,8 @@ function onCommand(m) {
         setDpf(m.on);
     } else if (m.cmd === 'consumption' && CONS_MODES.indexOf(m.value) >= 0) {
         setConsumption(m.value);
+    } else if (m.cmd === 'consRate' && CONS_READ_CHOICES.indexOf(m.ms) >= 0) {
+        setConsReadMs(m.ms);
     } else if (m.cmd === 'price' && typeof m.delta === 'number') {
         setPrice(trips.price() + m.delta);
     } else if (m.cmd === 'price' && typeof m.value === 'number') {

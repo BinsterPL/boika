@@ -1,7 +1,7 @@
 {
   "id": "boika-badge",
   "kind": "tool",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "title": "BOIKA badge",
   "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster: welcome animation, modes, engine warm-up bar, DPF regeneration indicator, live and average consumption, trip costs and battery voltage (read-only).",
   "mguHmi": [

@@ -48,12 +48,15 @@ const BUTTONS = [
         label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` },
     { name: 'bkCons', mode: null, cons: true,
         label: (s) => `Średnie spalanie: ${CONS_LABELS[(s && s.consumption && s.consumption.mode) || 'trip1']}` },
+    { name: 'bkConsRate', mode: null, consRate: true,
+        label: (s) => `Odświeżanie spalania: co ${RATE_LABELS[(s && s.consumption && s.consumption.readMs) || 2000]}` },
     { name: 'bkPriceUp', mode: null, price: 0.01,
         label: (s) => `Cena ropy: ${priceText(s)} zł/l  (+1 gr)` },
     { name: 'bkPriceDown', mode: null, price: -0.01, label: () => 'Cena ropy: −1 gr' }
 ];
 const priceText = (s) => (s && s.trips ? s.trips.price : 7.07).toFixed(2).replace('.', ',');
 const CONS_LABELS = { trip1: 'trasa 1', trip2: 'trasa 2', off: 'wył.' };
+const RATE_LABELS = { 2000: '2 s', 1000: '1 s', 500: '0,5 s' };
 const PRESS_DEDUPE_MS = 400;
 
 /* RHMI event values arrive as booleans, or as 1/0 on some HMIs. */
@@ -147,6 +150,8 @@ class BoikaBadgeApp extends OnlineApp {
                 this._control.toggleDpf();
             } else if (b.cons) {
                 this._control.nextConsumption();
+            } else if (b.consRate) {
+                this._control.nextConsRate();
             } else if (b.price) {
                 this._control.changePrice(b.price);
             } else {

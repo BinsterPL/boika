@@ -1,6 +1,6 @@
 {
   "name": "boika_badge_app",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Mode switch for the BOIKA badge on the instrument cluster, driven from the iDrive HMI",
   "private": false,
   "main": "javascript/runner.js",
