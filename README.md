@@ -26,6 +26,7 @@ W aplikacjach auta pojawia się **Napis BOIKA**. Na stronie:
 | Wskaźnik rozgrzania: wł./wył. | włącza lub wyłącza pasek rozgrzewania |
 | Wskaźnik DPF: wł./wył. | włącza lub wyłącza wskaźnik wypalania filtra |
 | Średnie spalanie: trasa 1 / trasa 2 / wył. | które średnie spalanie pokazać na zegarach |
+| Cena ropy: … (+5 gr) / −5 gr | cena paliwa do liczenia kosztów tras |
 
 Aktywny tryb ma znaczek ✓, a wybór zostaje po restarcie auta. W liniach stanu widać
 temperaturę oleju oraz sadzę w filtrze i kilometry od ostatniego wypalania.
@@ -69,9 +70,26 @@ BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 - **∅ średnie spalanie** (duża liczba pod paskami) z komputera pokładowego (`KombiIF.statusBordcomputerAverage`),
   odczytywane co 2 s, trasa 1 albo 2 do wyboru w kafelku.
 
+Duża liczba zmienia kolor: **zielony**, gdy palisz wyraźnie mniej niż średnia, **czerwony** przy
+mocnym gazie (ponad dwa razy średnia i ponad 12 l/100 km), biały pomiędzy.
+
 Gdy napis znika, okno też znika i wraca fabryczne. Odczyt działa szybko tylko wtedy,
 gdy okno jest widoczne. Pozycję można zmienić w `/var/opt/boika-badge.json`
 (`consX`, `consY`, domyślnie 1490 i 262).
+
+## Koszt tras i akumulator
+
+BOIKA sumuje każdą jazdę: paliwo z chwilowego zużycia sterownika silnika i dystans z prędkości,
+po cenie ropy ustawionej w kafelku (domyślnie 6,50 zł/l). Trasa kończy się, gdy silnik stoi
+dłużej niż 3 minuty (postój start-stop na światłach jej nie przerywa) albo gdy głowica zasnęła.
+
+- Przy następnym starcie pod napisem przez 6 s: koszt ostatniej trasy, np. „14 KM · 7,80 ZŁ”.
+- Chwilę po starcie: napięcie akumulatora, np. „AKU 14,2 V” (na pomarańczowo poniżej 12,0 V
+  albo powyżej 15,3 V). Napięcie jest też w linii stanu kafelka.
+- W kafelku: ta trasa albo ostatnia (km, litry, zł, l/100) i sumy: dziś, 7 dni, 30 dni.
+
+Dane tras są w `/var/opt/boika-trips.json` (ostatnie 62 dni). Napięcie jest czytane ze sterownika
+silnika (UDS F442 / OBD 42), tylko do odczytu, co 10 s.
 
 ## Wskaźnik wypalania DPF (diesle B47 / B57, np. 218d)
 

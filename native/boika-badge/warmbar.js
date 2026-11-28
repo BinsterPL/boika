@@ -4,6 +4,7 @@
 //   ready:    "SILNIK GOTOWY ✓" (check mark in green), centred
 //   dpf:      "WYPALANIE"  [=====------]   soot burnt so far (no bar: "WYPALANIE DPF")
 //   done:     "DPF WYPALONY ✓";  cut:  "WYPALANIE PRZERWANE" in amber
+//   text:     any short text, centred, white / 'amber' / 'green' (AKU 14,2 V, 14 KM · 7,80 ZŁ)
 'use strict';
 
 const zlib = require('zlib');
@@ -98,6 +99,11 @@ function render(state) {
     }
     if (state.dpf === 'cut') {
         centred('WYPALANIE PRZERWANE', function () { return AMBER; });
+        return buf;
+    }
+    if (state.text) {
+        const c = state.colour === 'amber' ? AMBER : state.colour === 'green' ? GREEN : null;
+        centred(state.text, c ? function (ch) { return ch === '·' ? null : c; } : null);
         return buf;
     }
     if (state.dpf === 'regen') {

@@ -32,6 +32,8 @@ const logger = logging.getSDKLogger();
 const STATE_NAME = 'ST_OnlineApps_BoikaBadge';
 const STATUS_NAME = 'bkStatus';
 const DPF_STATUS_NAME = 'bkDpfStatus';
+const TRIP_NAME = 'bkTrip';
+const TOTALS_NAME = 'bkTotals';
 const BUTTONS = [
     { name: 'bkAlways', mode: 'always', label: () => 'Zawsze widoczny' },
     { name: 'bkStart', mode: 'start', label: (s) => `Tylko po starcie (${(s && s.startSeconds) || 30} s)` },
@@ -42,8 +44,12 @@ const BUTTONS = [
     { name: 'bkDpf', mode: null, dpf: true,
         label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` },
     { name: 'bkCons', mode: null, cons: true,
-        label: (s) => `Średnie spalanie: ${CONS_LABELS[(s && s.consumption && s.consumption.mode) || 'trip1']}` }
+        label: (s) => `Średnie spalanie: ${CONS_LABELS[(s && s.consumption && s.consumption.mode) || 'trip1']}` },
+    { name: 'bkPriceUp', mode: null, price: 0.05,
+        label: (s) => `Cena ropy: ${priceText(s)} zł/l  (+5 gr)` },
+    { name: 'bkPriceDown', mode: null, price: -0.05, label: () => 'Cena ropy: −5 gr' }
 ];
+const priceText = (s) => (s && s.trips ? s.trips.price : 6.5).toFixed(2).replace('.', ',');
 const CONS_LABELS = { trip1: 'trasa 1', trip2: 'trasa 2', off: 'wył.' };
 const PRESS_DEDUPE_MS = 400;
 
@@ -123,7 +129,7 @@ class BoikaBadgeApp extends OnlineApp {
         if (!this._state) {
             return Promise.reject(new Error(`uiDescription has no ${STATE_NAME}`));
         }
-        const names = [STATUS_NAME, DPF_STATUS_NAME].concat(BUTTONS.map((b) => b.name));
+        const names = [STATUS_NAME, DPF_STATUS_NAME, TRIP_NAME, TOTALS_NAME].concat(BUTTONS.map((b) => b.name));
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
@@ -138,6 +144,8 @@ class BoikaBadgeApp extends OnlineApp {
                 this._control.toggleDpf();
             } else if (b.cons) {
                 this._control.nextConsumption();
+            } else if (b.price) {
+                this._control.changePrice(b.price);
             } else {
                 this._control.preview();
             }
@@ -294,6 +302,8 @@ class BoikaBadgeApp extends OnlineApp {
         }
         this._write(STATUS_NAME, this._control.statusText());
         this._write(DPF_STATUS_NAME, this._control.dpfText());
+        this._write(TRIP_NAME, this._control.tripText());
+        this._write(TOTALS_NAME, this._control.totalsText());
         const s = this._control.status;
         const current = this._control.mode();
         BUTTONS.forEach((b) => {

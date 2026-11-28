@@ -1,9 +1,9 @@
 {
   "id": "boika-badge",
   "kind": "tool",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "title": "BOIKA badge",
-  "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster: welcome animation, modes (always, after start, off), an engine warm-up bar, a DPF regeneration indicator and live and average consumption where the cluster hides its own widget (B47/B57 diesels, read-only diagnostics).",
+  "description": "Silver BOIKA badge with M-colour stripes at the top centre of the instrument cluster: welcome animation, modes, engine warm-up bar, DPF regeneration indicator, live and average consumption, trip costs and battery voltage (read-only).",
   "mguHmi": [
     "ID7"
   ],
@@ -83,6 +83,18 @@
     },
     {
       "path": "fuel.js",
+      "mode": "0644"
+    },
+    {
+      "path": "field.js",
+      "mode": "0644"
+    },
+    {
+      "path": "battery.js",
+      "mode": "0644"
+    },
+    {
+      "path": "trips.js",
       "mode": "0644"
     }
   ],

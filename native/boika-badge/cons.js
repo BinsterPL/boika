@@ -22,22 +22,38 @@ const mid = Object.assign({ px: unpack(gfx.mid.data) }, gfx.mid);
 const labels = {};
 Object.keys(gfx.labels).forEach(function (k) { labels[k] = Object.assign({ px: unpack(gfx.labels[k].data) }, gfx.labels[k]); });
 
-/* Source-over of one RGBA pixel (straight alpha). */
-function over(buf, x, y, src, j) {
+// The live figure's colour: green below the average, red on a heavy foot.
+const GREEN = [90, 225, 130];
+const RED = [255, 92, 80];
+
+/* Source-over of one RGBA pixel (straight alpha); tint (optional) colours the
+ * white glyph and leaves its dark outline as it is. */
+function over(buf, x, y, src, j, tint) {
     const a = src[j + 3];
     if (x < 0 || y < 0 || x >= W || y >= H || !a) return;
     const i = (y * W + x) * 4;
     const da = buf[i + 3] / 255;
     const sa = a / 255;
     const oa = sa + da * (1 - sa);
-    for (let k = 0; k < 3; k++) buf[i + k] = Math.round((src[j + k] * sa + buf[i + k] * da * (1 - sa)) / oa);
+    for (let k = 0; k < 3; k++) {
+        const c = tint ? src[j + k] * tint[k] / 255 : src[j + k];
+        buf[i + k] = Math.round((c * sa + buf[i + k] * da * (1 - sa)) / oa);
+    }
     buf[i + 3] = Math.round(oa * 255);
 }
 
-function blit(buf, img, x0, y0, sx, sw, stride) {
+function blit(buf, img, x0, y0, sx, sw, stride, tint) {
     for (let yy = 0; yy < img.height; yy++) {
-        for (let xx = 0; xx < sw; xx++) over(buf, x0 + xx, y0 + yy, img.px, (yy * stride + sx + xx) * 4);
+        for (let xx = 0; xx < sw; xx++) over(buf, x0 + xx, y0 + yy, img.px, (yy * stride + sx + xx) * 4, tint);
     }
+}
+
+/* green: clearly under the average; red: twice the average and over 12 l/100 km. */
+function tone(state) {
+    if (state.standing || typeof state.now !== 'number' || typeof state.avg !== 'number') return null;
+    if (state.now < state.avg * 0.9) return 'green';
+    if (state.now > state.avg * 2 && state.now > 12) return 'red';
+    return null;
 }
 
 function textWidth(atlas, s) {
@@ -47,13 +63,13 @@ function textWidth(atlas, s) {
 }
 
 /* s centred on cx, baseline at y. */
-function drawText(buf, atlas, s, cx, y) {
+function drawText(buf, atlas, s, cx, y, tint) {
     let x = Math.round(cx - textWidth(atlas, s) / 2);
     const top = y - atlas.baseline;
     for (const ch of s) {
         const g = atlas.glyphs[ch];
         if (!g) continue;
-        blit(buf, atlas, x - atlas.pad, top, g[0], g[1], atlas.width);
+        blit(buf, atlas, x - atlas.pad, top, g[0], g[1], atlas.width, tint);
         x += g[2];
     }
 }
@@ -72,10 +88,11 @@ function fmt(v) {
 function render(state) {
     const buf = Buffer.from(base);
     const cx = W / 2;
-    drawText(buf, big, fmt(state.now), cx, gfx.pos.value);
+    const t = tone(state);
+    drawText(buf, big, fmt(state.now), cx, gfx.pos.value, t === 'green' ? GREEN : t === 'red' ? RED : null);
     drawLabel(buf, state.standing ? labels.idle : labels.now, cx, gfx.pos.unit);
     drawText(buf, mid, '∅ ' + fmt(state.avg), cx, gfx.pos.avg);
     return buf;
 }
 
-module.exports = { render: render, width: W, height: H };
+module.exports = { render: render, tone: tone, width: W, height: H };

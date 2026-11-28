@@ -29,11 +29,16 @@
 // consumption widget was (consX / consY), with the live consumption next to it
 // (fuel.js), and goes when the panel is released.
 //
+// Trips (trips.js): fuel and distance of every drive, priced at the fuel price
+// set in the app; the last trip ("14 KM · 7,80 ZŁ") and the battery voltage
+// ("AKU 14,2 V", amber when out of 12.0-15.3 V) show under the badge at a start.
+//
 // Control socket for the iDrive app: /dev/shm/boika-badge/ctl.sock, one JSON
 // object per line.
 //   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
 //                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
 //                    | {"cmd":"dpf","on":true|false} | {"cmd":"consumption","value":"trip1"|"trip2"|"off"}
+//                    | {"cmd":"price","delta":0.05} | {"cmd":"price","value":6.49}
 //   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
 //                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null,
 //                     "panel":{state,reason}|null,"dpf":{on,status,temp,soot,regen,frac,...}}
@@ -113,6 +118,10 @@ let warmEnabled = arg('warmup') !== undefined ? arg('warmup') !== 'off' : conf.w
 const WARM_TH = Math.round(num('warm-threshold', 'warmThreshold', 75));
 const READY_MS = 6000;
 const DPF_NOTE_MS = 8000;      // "DPF WYPALONY" / "WYPALANIE PRZERWANE" stays this long
+const NOTE_MS = 6000;          // a note under the badge at a start (AKU 14,2 V, the last trip)
+const AKU_SETTLE_MS = 8000;    // the alternator's voltage, a moment after the engine started
+const AKU_LOW = 12.0;
+const AKU_HIGH = 15.3;
 const CONS_MODES = ['trip1', 'trip2', 'off'];
 let consMode = CONS_MODES.indexOf(arg('consumption') || conf.consumption) >= 0 ? (arg('consumption') || conf.consumption) : 'trip1';
 let dpfEnabled = arg('dpf') !== undefined ? arg('dpf') !== 'off' : conf.dpf !== false;
@@ -175,6 +184,9 @@ const dpf = require('./dpf.js');
 const consView = require('./cons.js');
 const trip = require('./trip.js');
 const fuel = require('./fuel.js');
+const battery = require('./battery.js');
+const tripsLib = require('./trips.js');
+const field = require('./field.js');
 const warmLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 9,
     x: Math.round(PANEL_W / 2 - warmbar.width / 2), y: Y + H + 2,
@@ -296,6 +308,7 @@ function slotContent() {
         return { dpf: 'regen', frac: f };
     }
     if (dpfEnabled && dpfUi.phase) return { dpf: dpfUi.phase };
+    if (notes.cur) return notes.cur;
     if (warm.phase === 'ready') return { ready: true };
     if (warm.phase === 'warming') {
         const r = warmReading();
@@ -323,6 +336,25 @@ function slotUpdate() {
     consUpdate();
 }
 
+/* ---- notes at a start: battery voltage, the last trip ---- */
+const notes = { cur: null, queue: [], timer: null };
+
+function note(n) {
+    notes.queue.push(n);
+    if (!notes.cur) nextNote();
+}
+
+function nextNote() {
+    clearTimeout(notes.timer);
+    notes.cur = notes.queue.shift() || null;
+    notes.timer = notes.cur ? setTimeout(nextNote, NOTE_MS) : null;
+    slotUpdate();
+}
+
+function dec(n, d) {
+    return n.toFixed(d).replace('.', ',');
+}
+
 /* ---- average consumption, while the panel hides the cluster's own ---- */
 const cons = { trip1: null, trip2: null, unit: 'l/100 km', now: null, standing: true, drawn: null, visible: false, timers: [] };
 let tripWatch = null;
@@ -339,7 +371,7 @@ function consValue() {
 function consUpdate() {
     const v = consValue();
     const panelUp = consMode !== 'off' && (shown || warmVisible);
-    if (fuelWatch) fuelWatch.active(panelUp);
+    if (fuelWatch) fuelWatch.rate(panelUp ? 500 : 1000);
     const want = panelUp && (v !== null || cons.now !== null);
     if (want) {
         const st = { now: cons.now === null ? null : Math.round(cons.now * 10) / 10, standing: cons.standing, avg: v };
@@ -376,7 +408,67 @@ function onLive(l) {
     cons.now = l.now;
     cons.standing = l.standing;
     consUpdate();
+    const had = !!trips.current();
+    trips.feed(l.lph, l.kmh, engineRunning, l.t);
+    if (!had && trips.current()) driveStart();
+    if (clients.length && Date.now() - lastTripBroadcast > 5000) {
+        lastTripBroadcast = Date.now();
+        broadcast();
+    }
 }
+
+/* ---- trips, their cost, the battery ---- */
+let engineRunning = null;      // from the car: true / false, null when it says nothing
+let lastTripBroadcast = 0;
+let volts = null;
+let akuWanted = 0;             // when a start's voltage note is due (0 = none)
+let lastTripShown = null;
+let batteryWatch = null;
+let engineWatch = null;
+const trips = tripsLib.create(log, function () { broadcast(); });
+
+/* A trip began (the engine runs, or fuel or speed shows it): what the last one cost, then the battery. */
+function driveStart() {
+    const t = trips.last();
+    if (t && t.end !== lastTripShown && Date.now() - t.end < 7 * 86400000) {
+        lastTripShown = t.end;
+        note({ text: (t.km < 10 ? dec(t.km, 1) : String(Math.round(t.km))) + ' KM · ' + dec(t.cost, 2) + ' ZŁ' });
+    }
+    akuWanted = Date.now() + AKU_SETTLE_MS;
+    if (batteryWatch) batteryWatch.wake();
+}
+
+function onVolts(v) {
+    const changed = v !== null && (volts === null || Math.abs(v - volts) >= 0.05);
+    volts = v;
+    if (akuWanted && Date.now() - akuWanted > 60000) akuWanted = 0;    // no reading in time: skip it this start
+    if (v !== null && akuWanted && Date.now() >= akuWanted) {
+        akuWanted = 0;
+        const bad = v < AKU_LOW || v > AKU_HIGH;
+        log('akumulator: ' + v.toFixed(2) + ' V' + (bad ? ' (uwaga)' : ''));
+        note({ text: 'AKU ' + dec(v, 1) + ' V', colour: bad ? 'amber' : null });
+    }
+    if (changed) broadcast();
+}
+
+function onEngineStatus(s) {
+    const r = s && s.statusEngineRunDrive;
+    const was = engineRunning;
+    engineRunning = r === 'MOTOR_LAEUFT' || r === 2 || r === 'MOTOR_STARTET' || r === 1 ? true
+        : r === 'MOTOR_AUS' || r === 0 ? false : null;
+    if (engineRunning && was === false) {
+        if (fuelWatch) fuelWatch.wake();
+        if (batteryWatch) batteryWatch.wake();
+    }
+}
+
+function setPrice(p) {
+    const v = trips.setPrice(p);
+    log('cena paliwa: ' + v.toFixed(2) + ' zl/l');
+    broadcast();
+}
+
+/* ---- average consumption, while the panel hides the cluster's own ---- */
 
 function setConsumption(v) {
     consMode = v;
@@ -500,6 +592,9 @@ function newDrive(why) {
     }
     if (mode === 'start') show(startSeconds);
     if (dpfWatch) dpfWatch.wake();
+    trips.newDrive();
+    if (fuelWatch) fuelWatch.wake();
+    if (batteryWatch) batteryWatch.wake();
     broadcast();
 }
 
@@ -560,7 +655,9 @@ function status() {
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
         panel: panel,
         dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
-        consumption: { mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible }
+        consumption: { mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
+        battery: volts === null ? null : Math.round(volts * 100) / 100,
+        trips: { price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals() }
     };
 }
 
@@ -589,6 +686,10 @@ function onCommand(m) {
         setDpf(m.on);
     } else if (m.cmd === 'consumption' && CONS_MODES.indexOf(m.value) >= 0) {
         setConsumption(m.value);
+    } else if (m.cmd === 'price' && typeof m.delta === 'number') {
+        setPrice(trips.price() + m.delta);
+    } else if (m.cmd === 'price' && typeof m.value === 'number') {
+        setPrice(m.value);
     }
 }
 
@@ -679,6 +780,9 @@ cr.connect();
 temps = engine.watch(onTemps, log);
 tripWatch = trip.watch(onAvg, log);
 fuelWatch = fuel.watch(onLive, log);
+fuelWatch.rate(1000);
+batteryWatch = battery.watch(onVolts, log);
+engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 3000);
 dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
     pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
     hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
@@ -696,6 +800,10 @@ function stop() {
     dpfWatch.stop();
     tripWatch.stop();
     fuelWatch.stop();
+    batteryWatch.stop();
+    engineWatch.stop();
+    trips.flush();
+    clearTimeout(notes.timer);
     cons.timers.forEach(clearTimeout);
     try {
         cr.set(stripes, { visible: false });

@@ -9,9 +9,10 @@
 // smoothing follow apps/redline/fuel.js and apps/live_data in
 // cauliflowermossgrape/idrive7-apps (MIT, Copyright (c) 2026 cauliflowermossgrape).
 //
-// watch(onLive, log) -> { stop(), active(on) }: while active, reads both once a
-// half second and calls onLive({ now, standing }): now in l/100 km, or in l/h when
-// standing (under 5 km/h); null when the engine unit gives no rate.
+// watch(onLive, log) -> { stop(), rate(ms) }: reads both every ms (0 = not at all)
+// and calls onLive({ now, standing, lph, kmh, t }): now (smoothed) in l/100 km, or
+// in l/h when standing (under 5 km/h), null when the engine unit gives no rate;
+// lph and kmh as read this time (null = none), for adding up trips.
 'use strict';
 
 const someipq = require('./someipq.js');
@@ -26,7 +27,6 @@ const RATE = [
     { ecu: 0x12, obd: '5E', bytes: 2, factor: 0.05, min: 0, max: 150 },
     { ecu: 0x12, did: '4521', bytes: 2, factor: 0.1 / 0.835, min: 0, max: 150 }
 ];
-const POLL_MS = 500;
 const BACKOFF_MS = 15000;      // after MISSES reads without a rate (engine off, unit asleep)
 const MISSES = 5;
 const TAU_MS = 1000;           // smoothing time constant
@@ -35,7 +35,8 @@ const SLOW_KMH = 5;
 
 function watch(onLive, log) {
     let stopped = false;
-    let on = false;
+    let every = 0;
+    let lastRate = null;
     let timer = null;
     let busy = false;
     let speedProxy = null;
@@ -73,14 +74,16 @@ function watch(onLive, log) {
 
     function report() {
         let now = null;
-        let standing = speed === null || speed < SLOW_KMH;
+        const standing = speed === null || speed < SLOW_KMH;
         if (lph !== null && Date.now() - lphAt < 3000) now = standing ? lph : lph / speed * 100;
-        try { onLive({ now: now, standing: standing }); } catch (e) { log('spalanie: ' + e.message); }
+        try {
+            onLive({ now: now, standing: standing, lph: lastRate, kmh: speed, t: Date.now() });
+        } catch (e) { log('spalanie: ' + e.message); }
     }
 
     function tickOnce() {
         timer = null;
-        if (stopped || !on || busy) return;
+        if (stopped || !every || busy) return;
         busy = true;
         const speedRead = speedProxy && speedProxy.getValue
             ? someipq.tick(function () { return speedProxy.getValue(SPEED_FIELD, 1500); }).then(readSpeed, function () {})
@@ -91,6 +94,7 @@ function watch(onLive, log) {
             return reader.value('rate', RATE);
         }).then(function (v) {
             const t = Date.now();
+            lastRate = typeof v === 'number' ? v : null;
             if (typeof v === 'number') {
                 misses = 0;
                 if (lph === null || t - lphAt > RESET_MS) lph = v;
@@ -102,7 +106,7 @@ function watch(onLive, log) {
             report();
         }, function () { misses++; }).then(function () {
             busy = false;
-            if (!stopped && on) timer = setTimeout(tickOnce, misses >= MISSES ? BACKOFF_MS : POLL_MS);
+            if (!stopped && every) timer = setTimeout(tickOnce, misses >= MISSES ? BACKOFF_MS : every);
         });
     }
 
@@ -114,12 +118,23 @@ function watch(onLive, log) {
                 try { speedProxy.shutdown(); } catch (e) { /* closing anyway */ }
             }
         },
-        /* Reads only while the panel is up. */
-        active: function (want) {
-            if (want === on) return;
-            on = want;
-            if (on && !timer && !busy) { misses = 0; tickOnce(); }
-            if (!on) { clearTimeout(timer); timer = null; }
+        /* How often to read: fast while the panel shows, slower for the trip only, 0 = not. */
+        rate: function (ms) {
+            if (ms === every) return;
+            const was = every;
+            every = ms;
+            if (!every) { clearTimeout(timer); timer = null; return; }
+            if (!was || (timer && ms < was)) {
+                clearTimeout(timer);
+                timer = null;
+                if (!busy) { if (!was) misses = 0; tickOnce(); }
+            }
+        },
+        /* The car is awake again: ask the engine unit now. */
+        wake: function () {
+            misses = 0;
+            if (link) link.wake(0x12);
+            if (every && timer) { clearTimeout(timer); timer = null; tickOnce(); }
         }
     };
 }

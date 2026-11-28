@@ -9,6 +9,7 @@
  *   app   -> badge   {"cmd":"status"} | {"cmd":"mode","mode":"always"|"start"|"off"}
  *                    | {"cmd":"preview"} | {"cmd":"warmup","on":true|false}
  *                    | {"cmd":"dpf","on":true|false} | {"cmd":"consumption","value":"trip1"|"trip2"|"off"}
+ *                    | {"cmd":"price","delta":0.05}
  *   badge -> app     {"ev":"status","mode":...,"shown":true|false,"startSeconds":N,
  *                     "warmup":true|false,"warmPhase":...,"oil":N|null,"coolant":N|null,
  *                     "panel":{...},"dpf":{on,status,index,temp,soot,regens,sinceKm,avgKm,
@@ -152,6 +153,33 @@ class BadgeControl extends EventEmitter {
         this._send({ cmd: 'consumption', value: next });
     }
 
+    changePrice(delta) {
+        this._send({ cmd: 'price', delta: delta });
+    }
+
+    /* The trip going on, or the last one. */
+    tripText() {
+        const t = this.connected() && this.status && this.status.trips;
+        if (!t) {
+            return '';
+        }
+        const line = (r) => `${dec(r.km, 1)} km · ${dec(r.l, 2)} l · ${dec(r.cost, 2)} zł` +
+            (r.km > 0.5 ? ` (${dec(r.l / r.km * 100, 1)} l/100)` : '');
+        if (t.current && t.current.km >= 0.3) {
+            return `Ta trasa: ${line(t.current)}`;
+        }
+        return t.last ? `Ostatnia trasa: ${line(t.last)}` : 'Trasy: jeszcze żadnej';
+    }
+
+    totalsText() {
+        const t = this.connected() && this.status && this.status.trips;
+        if (!t || !t.totals) {
+            return '';
+        }
+        const z = (r) => `${dec(r.cost, 2)} zł`;
+        return `Dziś ${z(t.totals.today)} · 7 dni ${z(t.totals.week)} · 30 dni ${z(t.totals.month)}`;
+    }
+
     dpfText() {
         return this.connected() && this.status ? dpfLine(this.status.dpf) : '';
     }
@@ -180,10 +208,11 @@ class BadgeControl extends EventEmitter {
         } else if (typeof s.coolant === 'number') {
             temp = ` · płyn ${Math.round(s.coolant)}°C`;
         }
+        const aku = typeof s.battery === 'number' ? ` · aku ${dec(s.battery, 1)} V` : '';
         const wanted = s.shown || s.warmPhase === 'warming' || s.warmPhase === 'ready';
         const p = s.panel && PANEL_LABELS[s.panel.state];
         const cluster = wanted && p ? ` · ${p}` : '';
-        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}${temp}${cluster}`;
+        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}${temp}${aku}${cluster}`;
     }
 
     _send(obj) {
