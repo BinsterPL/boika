@@ -45,11 +45,11 @@ const BUTTONS = [
         label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` },
     { name: 'bkCons', mode: null, cons: true,
         label: (s) => `Średnie spalanie: ${CONS_LABELS[(s && s.consumption && s.consumption.mode) || 'trip1']}` },
-    { name: 'bkPriceUp', mode: null, price: 0.05,
-        label: (s) => `Cena ropy: ${priceText(s)} zł/l  (+5 gr)` },
-    { name: 'bkPriceDown', mode: null, price: -0.05, label: () => 'Cena ropy: −5 gr' }
+    { name: 'bkPriceUp', mode: null, price: 0.01,
+        label: (s) => `Cena ropy: ${priceText(s)} zł/l  (+1 gr)` },
+    { name: 'bkPriceDown', mode: null, price: -0.01, label: () => 'Cena ropy: −1 gr' }
 ];
-const priceText = (s) => (s && s.trips ? s.trips.price : 6.5).toFixed(2).replace('.', ',');
+const priceText = (s) => (s && s.trips ? s.trips.price : 7.07).toFixed(2).replace('.', ',');
 const CONS_LABELS = { trip1: 'trasa 1', trip2: 'trasa 2', off: 'wył.' };
 const PRESS_DEDUPE_MS = 400;
 

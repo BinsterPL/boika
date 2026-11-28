@@ -2,7 +2,7 @@
 // Trips and what they cost: fuel (the engine unit's rate, l/h) and distance (the
 // car's speed) added up every read, priced at the fuel price set in the iDrive
 // app. Kept in /var/opt/boika-trips.json:
-//   { price, current: trip | null, last: trip | null, days: { 'YYYY-MM-DD': { km, l, cost } } }
+//   { price, priceSet, current: trip | null, last: trip | null, days: { 'YYYY-MM-DD': { km, l, cost } } }
 //   trip = { start, end, km, l, cost, driveMs }
 // A trip ends when the engine has been off for END_MS (an auto start-stop stop
 // is shorter), or when a new drive is seen (the head unit slept).
@@ -16,7 +16,7 @@ const MAX_STEP_MS = 5000;        // a longer gap between reads adds nothing (asl
 const SAVE_MS = 60000;
 const KEEP_DAYS = 62;
 const MIN_KM = 0.3;              // shorter is no trip (moved in the drive, started and stopped)
-const DEFAULT_PRICE = 6.5;
+const DEFAULT_PRICE = 7.07;      // diesel in Poland, Nov 2026; set in the app
 
 function dayKey(ms) {
     const d = new Date(ms);
@@ -81,6 +81,9 @@ function create(log, onClosed) {
         if (onClosed) { try { onClosed(t); } catch (e) { log('trasy: ' + e.message); } }
     }
 
+    // A price never set in the app follows the default (it was 6.50 before).
+    if (!st.priceSet) st.price = DEFAULT_PRICE;
+
     // A trip left open by a restart of this service goes on if it was recent.
     if (st.current && Date.now() - (st.current.end || 0) > END_MS) close('stara');
 
@@ -119,6 +122,7 @@ function create(log, onClosed) {
         price: function () { return st.price; },
         setPrice: function (p) {
             st.price = Math.max(1, Math.min(20, round(p, 2)));
+            st.priceSet = true;
             dirty = true;
             save(true);
             return st.price;
