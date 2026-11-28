@@ -371,7 +371,7 @@ function consValue() {
 function consUpdate() {
     const v = consValue();
     const panelUp = consMode !== 'off' && (shown || warmVisible);
-    if (fuelWatch) fuelWatch.rate(panelUp ? 500 : 1000);
+    if (fuelWatch) fuelWatch.rate(panelUp ? 1000 : 3000);
     const want = panelUp && (v !== null || cons.now !== null);
     if (want) {
         const st = { now: cons.now === null ? null : Math.round(cons.now * 10) / 10, standing: cons.standing, avg: v };
@@ -392,7 +392,7 @@ function consUpdate() {
         cons.visible = false;
         fade([consLayer], 1, 0, FADE_OUT_MS, consLater, function () { cr.set(consLayer, { visible: false }); });
     }
-    if (tripWatch) tripWatch.setPoll(want ? 2000 : clients.length ? 10000 : 30000);
+    if (tripWatch) tripWatch.setPoll(want ? 5000 : clients.length ? 10000 : 30000);
 }
 
 function onAvg(a) {
@@ -798,10 +798,10 @@ cr.connect();
 temps = engine.watch(onTemps, log);
 tripWatch = trip.watch(onAvg, log);
 fuelWatch = fuel.watch(onLive, log);
-fuelWatch.rate(1000);
+fuelWatch.rate(3000);
 batteryWatch = battery.watch(onVolts, log);
 tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
-engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 3000);
+engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 10000);
 dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
     pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
     hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,

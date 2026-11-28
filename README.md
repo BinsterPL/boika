@@ -62,13 +62,13 @@ gdy napis zniknie.
 Dopóki napis albo pasek jest na zegarach, auto chowa swoje okno ze spalaniem. Dlatego
 BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 
-- duże **spalanie chwilowe** z podpisem „l/100 km”, odświeżane co pół sekundy
+- duże **spalanie chwilowe** z podpisem „l/100 km”, odświeżane co sekundę
   i wygładzone przez około sekundę. Na postoju (poniżej 5 km/h) w l/h.
   Liczone z zużycia paliwa podawanego przez sterownik silnika (ten sam kanał diagnostyczny
   tylko do odczytu co DPF) i prędkości auta,
 - paski M,
 - **∅ średnie spalanie** (duża liczba pod paskami) z komputera pokładowego (`KombiIF.statusBordcomputerAverage`),
-  odczytywane co 2 s, trasa 1 albo 2 do wyboru w kafelku.
+  odczytywane co 5 s, trasa 1 albo 2 do wyboru w kafelku.
 
 Duża liczba zmienia kolor: **zielony**, gdy palisz wyraźnie mniej niż średnia, **czerwony** przy
 mocnym gazie (ponad dwa razy średnia i ponad 12 l/100 km), biały pomiędzy.
@@ -95,7 +95,7 @@ dłużej niż 3 minuty (postój start-stop na światłach jej nie przerywa) albo
   potem tyle, ile auto pokazało najwięcej (po tankowaniu do pełna).
 
 Dane tras są w `/var/opt/boika-trips.json` (ostatnie 62 dni). Napięcie jest czytane ze sterownika
-silnika (UDS F442 / OBD 42), tylko do odczytu, co 10 s.
+silnika (UDS F442 / OBD 42), tylko do odczytu, co 30 s.
 
 ## Wskaźnik wypalania DPF (diesle B47 / B57, np. 218d)
 
