@@ -2,8 +2,11 @@
 // Trips and what they cost: fuel (the engine unit's rate, l/h) and distance (the
 // car's speed) added up every read, priced at the fuel price set in the iDrive
 // app. Kept in /var/opt/boika-trips.json:
-//   { price, priceSet, current: trip | null, last: trip | null, days: { 'YYYY-MM-DD': { km, l, cost } } }
-//   trip = { start, end, km, l, cost, driveMs }
+//   { price, priceSet, current: trip | null, last: trip | null, days: { 'YYYY-MM-DD': { km, l, cost, driveMs, ecoMs } },
+//     ecoBest, tankL, dpf: [{ at, result: 'done' | 'interrupted', km }] }
+//   trip = { start, end, km, l, cost, driveMs, ecoMs }
+// Eco: the share of the driving time (at 5 km/h or more) with the live consumption
+// clearly under the average (cons.js tone() 'green'); a trip's eco is ecoMs / driveMs.
 // A trip ends when the engine has been off for END_MS (an auto start-stop stop
 // is shorter), or when a new drive is seen (the head unit slept).
 'use strict';
@@ -16,7 +19,10 @@ const MAX_STEP_MS = 5000;        // a longer gap between reads adds nothing (asl
 const SAVE_MS = 60000;
 const KEEP_DAYS = 62;
 const MIN_KM = 0.3;              // shorter is no trip (moved in the drive, started and stopped)
-const DEFAULT_PRICE = 7.07;      // diesel in Poland, Nov 2026; set in the app
+const DEFAULT_PRICE = 7.07;
+const DEFAULT_TANK_L = 42;       // F44 218d; raised to the most the car ever reported in the tank
+const ECO_MIN_MS = 3 * 60000;    // shorter driving gives no eco record
+const DPF_KEEP = 10;      // diesel in Poland, Nov 2026; set in the app
 
 function dayKey(ms) {
     const d = new Date(ms);
@@ -29,8 +35,13 @@ function round(n, d) {
     return Math.round(n * k) / k;
 }
 
+/* A trip's eco share in %, or null without enough driving. */
+function eco(t) {
+    return t && t.driveMs >= 30000 ? Math.round(100 * (t.ecoMs || 0) / t.driveMs) : null;
+}
+
 function create(log, onClosed) {
-    let st = { price: DEFAULT_PRICE, current: null, last: null, days: {} };
+    let st = { price: DEFAULT_PRICE, current: null, last: null, days: {}, ecoBest: null, tankL: DEFAULT_TANK_L, dpf: [] };
     try {
         const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
         if (j && typeof j === 'object') st = Object.assign(st, j);
@@ -72,6 +83,10 @@ function create(log, onClosed) {
         d.km = round(d.km + t.km, 2);
         d.l = round(d.l + t.l, 3);
         d.cost = round(d.cost + t.cost, 2);
+        d.driveMs = (d.driveMs || 0) + (t.driveMs || 0);
+        d.ecoMs = (d.ecoMs || 0) + (t.ecoMs || 0);
+        const e = eco(t);
+        if (e !== null && t.driveMs >= ECO_MIN_MS && (st.ecoBest === null || e > st.ecoBest)) st.ecoBest = e;
         st.days[k] = d;
         const keys = Object.keys(st.days).sort();
         while (keys.length > KEEP_DAYS) delete st.days[keys.shift()];
@@ -90,7 +105,7 @@ function create(log, onClosed) {
     return {
         /* One read: lph (l/h) and kmh (km/h) as read now (null = none), running: the
          * engine's state from the car (true / false / null when unknown). */
-        feed: function (lph, kmh, running, t) {
+        feed: function (lph, kmh, running, t, green) {
             const on = running === true || (running !== false && ((lph || 0) > 0.05 || (kmh || 0) > 1));
             if (!on) {
                 if (st.current && offSince === null) offSince = t;
@@ -100,7 +115,7 @@ function create(log, onClosed) {
             }
             offSince = null;
             if (!st.current) {
-                st.current = { start: t, end: t, km: 0, l: 0, cost: 0, driveMs: 0 };
+                st.current = { start: t, end: t, km: 0, l: 0, cost: 0, driveMs: 0, ecoMs: 0 };
                 log('trasa: start');
             }
             if (lastT !== null) {
@@ -108,7 +123,10 @@ function create(log, onClosed) {
                 const c = st.current;
                 if (typeof lph === 'number') c.l += lph * dt / 3600000;
                 if (typeof kmh === 'number') c.km += kmh * dt / 3600000;
-                if ((kmh || 0) > 1) c.driveMs += dt;
+                if ((kmh || 0) >= 5) {
+                    c.driveMs += dt;
+                    if (green) c.ecoMs = (c.ecoMs || 0) + dt;
+                }
                 c.end = t;
                 c.cost = round(c.l * st.price, 2);
                 dirty = true;
@@ -129,6 +147,36 @@ function create(log, onClosed) {
         },
         current: function () { return st.current; },
         last: function () { return st.last; },
+        eco: eco,
+        /* { week: % or null, best: % or null } */
+        ecoStats: function () {
+            const now = Date.now();
+            let drive = 0;
+            let green = 0;
+            for (let i = 0; i < 7; i++) {
+                const d = st.days[dayKey(now - i * 86400000)];
+                if (d) { drive += d.driveMs || 0; green += d.ecoMs || 0; }
+            }
+            const c = st.current;
+            if (c) { drive += c.driveMs || 0; green += c.ecoMs || 0; }
+            return { week: drive >= 60000 ? Math.round(100 * green / drive) : null, best: st.ecoBest };
+        },
+        /* The tank's size: the most ever reported in it, at least the F44's 42 l. */
+        tankL: function (level) {
+            if (typeof level === 'number' && level > st.tankL && level < 100) {
+                st.tankL = Math.round(level);
+                dirty = true;
+                save(true);
+                log('bak: pojemnosc ' + st.tankL + ' l');
+            }
+            return st.tankL;
+        },
+        addDpf: function (entry) {
+            st.dpf = (st.dpf || []).concat([entry]).slice(-DPF_KEEP);
+            dirty = true;
+            save(true);
+        },
+        dpfHistory: function () { return (st.dpf || []).slice(-3).reverse(); },
         /* { today, week, month }: each { km, l, cost }, the trip going on included. */
         totals: function () {
             const now = Date.now();
@@ -147,4 +195,4 @@ function create(log, onClosed) {
     };
 }
 
-module.exports = { create: create, dayKey: dayKey };
+module.exports = { create: create, dayKey: dayKey, eco: eco };

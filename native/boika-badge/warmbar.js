@@ -4,6 +4,7 @@
 //   ready:    "SILNIK GOTOWY ✓" (check mark in green), centred
 //   dpf:      "WYPALANIE"  [=====------]   soot burnt so far (no bar: "WYPALANIE DPF")
 //   done:     "DPF WYPALONY ✓";  cut:  "WYPALANIE PRZERWANE" in amber
+//   eko:      "EKO 72%"  [=======---]  in green
 //   text:     any short text, centred, white / 'amber' / 'green' (AKU 14,2 V, 14 KM · 7,80 ZŁ)
 'use strict';
 
@@ -17,6 +18,7 @@ const atlas = zlib.inflateSync(Buffer.from(font.data, 'base64'));
 const M_COLOURS = [[0, 166, 230], [22, 58, 140], [226, 32, 44]];   // light blue, dark blue, red
 const GREEN = [40, 210, 100];
 const AMBER = [255, 176, 32];
+const ECO_COLOURS = [[30, 150, 80], [90, 230, 130]];     // the eco bar, darker to lighter green
 
 function over(buf, x, y, r, g, b, a) {
     if (x < 0 || y < 0 || x >= W || y >= H || a <= 0) return;
@@ -66,7 +68,7 @@ function mColour(t) {
     return M_COLOURS[i].map(function (c, k) { return Math.round(c + (M_COLOURS[i + 1][k] - c) * f); });
 }
 
-function drawBar(buf, frac) {
+function drawBar(buf, frac, colours) {
     const x0 = 172, x1 = W - 4, y0 = 12, y1 = 22;
     const fill = x0 + Math.round((x1 - x0) * Math.max(0, Math.min(1, frac)));
     for (let y = y0 - 1; y <= y1 + 1; y++) {
@@ -74,7 +76,8 @@ function drawBar(buf, frac) {
             const edge = y === y0 - 1 || y === y1 + 1 || x === x0 - 1 || x === x1 + 1;
             if (edge) { over(buf, x, y, 10, 10, 12, 200); continue; }
             if (x < fill) {
-                const c = mColour((x - x0) / (x1 - x0));
+                const t = (x - x0) / (x1 - x0);
+                const c = colours ? colours[0].map(function (v, k) { return Math.round(v + (colours[1][k] - v) * t); }) : mColour(t);
                 const shine = y < y0 + 4 ? 40 : 0;
                 over(buf, x, y, Math.min(255, c[0] + shine), Math.min(255, c[1] + shine), Math.min(255, c[2] + shine), 255);
             } else {
@@ -99,6 +102,11 @@ function render(state) {
     }
     if (state.dpf === 'cut') {
         centred('WYPALANIE PRZERWANE', function () { return AMBER; });
+        return buf;
+    }
+    if (typeof state.eko === 'number') {
+        drawText(buf, 'EKO ' + Math.round(state.eko) + '%', 0, 2);
+        drawBar(buf, state.eko / 100, ECO_COLOURS);
         return buf;
     }
     if (state.text) {

@@ -409,7 +409,7 @@ function onLive(l) {
     cons.standing = l.standing;
     consUpdate();
     const had = !!trips.current();
-    trips.feed(l.lph, l.kmh, engineRunning, l.t);
+    trips.feed(l.lph, l.kmh, engineRunning, l.t, consView.tone({ now: l.now, standing: l.standing, avg: consValue() }) === 'green');
     if (!had && trips.current()) driveStart();
     if (clients.length && Date.now() - lastTripBroadcast > 5000) {
         lastTripBroadcast = Date.now();
@@ -424,6 +424,9 @@ let volts = null;
 let akuWanted = 0;             // when a start's voltage note is due (0 = none)
 let lastTripShown = null;
 let batteryWatch = null;
+let tankWatch = null;
+let tankLevel = null;           // litres in the tank, from the car
+let dpfRegenKm = null;          // distance since the last regeneration, when this one began
 let engineWatch = null;
 const trips = tripsLib.create(log, function () { broadcast(); });
 
@@ -433,6 +436,8 @@ function driveStart() {
     if (t && t.end !== lastTripShown && Date.now() - t.end < 7 * 86400000) {
         lastTripShown = t.end;
         note({ text: (t.km < 10 ? dec(t.km, 1) : String(Math.round(t.km))) + ' KM · ' + dec(t.cost, 2) + ' ZŁ' });
+        const e = trips.eco(t);
+        if (e !== null) note({ eko: e });
     }
     akuWanted = Date.now() + AKU_SETTLE_MS;
     if (batteryWatch) batteryWatch.wake();
@@ -460,6 +465,13 @@ function onEngineStatus(s) {
         if (fuelWatch) fuelWatch.wake();
         if (batteryWatch) batteryWatch.wake();
     }
+}
+
+function onTank(s) {
+    const raw = s && s.fluidLevelFuelTank;
+    const l = typeof raw === 'number' && raw > 0 && raw < 255 ? raw : null;
+    if (l !== null) trips.tankL(l);
+    if (l !== tankLevel) { tankLevel = l; broadcast(); }
 }
 
 function setPrice(p) {
@@ -553,9 +565,10 @@ function onDpfState(st) {
 }
 
 function onDpfEvent(e) {
-    if (e === 'start') dpfNote('regen');
-    else if (e === 'done') { dpfLast = { result: 'done', at: Date.now() }; dpfNote('done'); }
-    else if (e === 'interrupted') { dpfLast = { result: 'interrupted', at: Date.now() }; dpfNote('cut'); }
+    const km = dpfRegenKm !== null ? Math.round(dpfRegenKm) : null;
+    if (e === 'start') { dpfRegenKm = typeof dpfState.sinceKm === 'number' ? dpfState.sinceKm : null; dpfNote('regen'); }
+    else if (e === 'done') { dpfLast = { result: 'done', at: Date.now() }; trips.addDpf({ at: Date.now(), result: 'done', km: km }); dpfNote('done'); }
+    else if (e === 'interrupted') { dpfLast = { result: 'interrupted', at: Date.now() }; trips.addDpf({ at: Date.now(), result: 'interrupted', km: km }); dpfNote('cut'); }
     else dpfNote(null);
 }
 
@@ -657,7 +670,12 @@ function status() {
         dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
         consumption: { mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
         battery: volts === null ? null : Math.round(volts * 100) / 100,
-        trips: { price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals() }
+        trips: {
+            price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),
+            eco: trips.ecoStats(), currentEco: trips.eco(trips.current()), lastEco: trips.eco(trips.last())
+        },
+        tank: { level: tankLevel, size: trips.tankL() },
+        dpfHistory: trips.dpfHistory()
     };
 }
 
@@ -782,6 +800,7 @@ tripWatch = trip.watch(onAvg, log);
 fuelWatch = fuel.watch(onLive, log);
 fuelWatch.rate(1000);
 batteryWatch = battery.watch(onVolts, log);
+tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
 engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 3000);
 dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
     pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
@@ -802,6 +821,7 @@ function stop() {
     fuelWatch.stop();
     batteryWatch.stop();
     engineWatch.stop();
+    tankWatch.stop();
     trips.flush();
     clearTimeout(notes.timer);
     cons.timers.forEach(clearTimeout);

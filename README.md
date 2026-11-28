@@ -86,7 +86,13 @@ dłużej niż 3 minuty (postój start-stop na światłach jej nie przerywa) albo
 - Przy następnym starcie pod napisem przez 6 s: koszt ostatniej trasy, np. „14 KM · 7,80 ZŁ”.
 - Chwilę po starcie: napięcie akumulatora, np. „AKU 14,2 V” (na pomarańczowo poniżej 12,0 V
   albo powyżej 15,3 V). Napięcie jest też w linii stanu kafelka.
-- W kafelku: ta trasa albo ostatnia (km, litry, zł, l/100) i sumy: dziś, 7 dni, 30 dni.
+- Zaraz potem: **wynik eko** poprzedniej trasy, np. „EKO 72%” z zielonym paskiem, czyli jaką część
+  jazdy (od 5 km/h) spalanie było zielone, wyraźnie poniżej średniej.
+- W kafelku: ta trasa albo ostatnia (km, litry, zł, l/100, eko), sumy: dziś, 7 dni, 30 dni,
+  eko z tygodnia i rekord (trasy od 3 min jazdy).
+- **Bak**: litry w baku z auta (`KombiIF.statusRangeTankStatus`) i ile zmieści się do pełna,
+  w złotówkach, np. „Bak: ~11 l · do pełna ~31 l ≈ 219 zł”. Pojemność baku: 42 l na start,
+  potem tyle, ile auto pokazało najwięcej (po tankowaniu do pełna).
 
 Dane tras są w `/var/opt/boika-trips.json` (ostatnie 62 dni). Napięcie jest czytane ze sterownika
 silnika (UDS F442 / OBD 42), tylko do odczytu, co 10 s.
@@ -106,6 +112,8 @@ inne (zapisy, resety, kasowanie błędów), zanim opuści to głowicę. Sterowni
 wprost, że trwa wypalanie, więc wskaźnik zgaduje to po temperaturze przed filtrem
 (ponad 500°C przez minutę). Zakończenie potwierdza licznik wypaleń. Szybka jazda bez
 wypalania nie zostawia komunikatu.
+
+W kafelku jest też historia trzech ostatnich wypaleń: data, po ilu km od poprzedniego i czy się udało.
 
 Gdy auto nie ma B47 / B57 albo jego sterownik nie jest na liście, kafelek pokazuje
 „nieobsługiwany sterownik silnika (kod)”. Ten kod przyda się, żeby go dopisać.

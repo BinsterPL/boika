@@ -165,10 +165,11 @@ class BadgeControl extends EventEmitter {
         }
         const line = (r) => `${dec(r.km, 1)} km · ${dec(r.l, 2)} l · ${dec(r.cost, 2)} zł` +
             (r.km > 0.5 ? ` (${dec(r.l / r.km * 100, 1)} l/100)` : '');
+        const eco = (e) => (typeof e === 'number' ? ` · eko ${e}%` : '');
         if (t.current && t.current.km >= 0.3) {
-            return `Ta trasa: ${line(t.current)}`;
+            return `Ta trasa: ${line(t.current)}${eco(t.currentEco)}`;
         }
-        return t.last ? `Ostatnia trasa: ${line(t.last)}` : 'Trasy: jeszcze żadnej';
+        return t.last ? `Ostatnia trasa: ${line(t.last)}${eco(t.lastEco)}` : 'Trasy: jeszcze żadnej';
     }
 
     totalsText() {
@@ -178,6 +179,46 @@ class BadgeControl extends EventEmitter {
         }
         const z = (r) => `${dec(r.cost, 2)} zł`;
         return `Dziś ${z(t.totals.today)} · 7 dni ${z(t.totals.week)} · 30 dni ${z(t.totals.month)}`;
+    }
+
+    /* "Eko: tydzień 65% · rekord 88%" */
+    ecoText() {
+        const t = this.connected() && this.status && this.status.trips;
+        if (!t || !t.eco) {
+            return '';
+        }
+        const pct = (v) => (typeof v === 'number' ? `${v}%` : '--');
+        return `Eko: tydzień ${pct(t.eco.week)} · rekord ${pct(t.eco.best)}`;
+    }
+
+    /* "Bak: ~11 l · do pełna ~31 l ≈ 219 zł" */
+    tankText() {
+        const s = this.connected() && this.status;
+        const k = s && s.tank;
+        if (!k) {
+            return '';
+        }
+        if (typeof k.level !== 'number') {
+            return 'Bak: brak odczytu';
+        }
+        const free = Math.max(0, k.size - k.level);
+        const price = s.trips ? s.trips.price : 0;
+        return `Bak: ~${Math.round(k.level)} l · do pełna ~${Math.round(free)} l ≈ ${Math.round(free * price)} zł`;
+    }
+
+    /* The last three regenerations: "Wypalenia: 26.11 ✓ po 482 km · 14.11 ✗ przerwane" */
+    dpfHistoryText() {
+        const h = this.connected() && this.status && this.status.dpfHistory;
+        if (!h) {
+            return '';
+        }
+        if (!h.length) {
+            return 'Wypalenia: jeszcze żadnego';
+        }
+        const day = (ms) => { const d = new Date(ms); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+        return 'Wypalenia: ' + h.map((e) => e.result === 'done'
+            ? `${day(e.at)} ✓${typeof e.km === 'number' ? ` po ${e.km} km` : ''}`
+            : `${day(e.at)} ✗ przerwane`).join(' · ');
     }
 
     dpfText() {
