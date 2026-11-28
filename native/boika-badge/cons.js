@@ -28,9 +28,11 @@ const RED = [255, 92, 80];
 
 /* Source-over of one RGBA pixel (straight alpha); tint (optional) colours the
  * white glyph and leaves its dark outline as it is. */
-function over(buf, x, y, src, j, tint) {
+function over(cv, x, y, src, j, tint) {
     const a = src[j + 3];
-    if (x < 0 || y < 0 || x >= W || y >= H || !a) return;
+    y -= cv.y0;                           // the canvas is rows y0 .. y0 + h of the panel
+    if (x < 0 || y < 0 || x >= W || y >= cv.h || !a) return;
+    const buf = cv.buf;
     const i = (y * W + x) * 4;
     const da = buf[i + 3] / 255;
     const sa = a / 255;
@@ -42,9 +44,11 @@ function over(buf, x, y, src, j, tint) {
     buf[i + 3] = Math.round(oa * 255);
 }
 
-function blit(buf, img, x0, y0, sx, sw, stride, tint) {
+function blit(cv, img, x0, y0, sx, sw, stride, tint) {
     for (let yy = 0; yy < img.height; yy++) {
-        for (let xx = 0; xx < sw; xx++) over(buf, x0 + xx, y0 + yy, img.px, (yy * stride + sx + xx) * 4, tint);
+        const y = y0 + yy - cv.y0;
+        if (y < 0 || y >= cv.h) continue;
+        for (let xx = 0; xx < sw; xx++) over(cv, x0 + xx, y0 + yy, img.px, (yy * stride + sx + xx) * 4, tint);
     }
 }
 
@@ -84,15 +88,33 @@ function fmt(v) {
     return v.toFixed(1).replace('.', ',');
 }
 
-/* state: { now: number|null, standing: bool, avg: number|null } */
-function render(state) {
-    const buf = Buffer.from(base);
-    const cx = W / 2;
-    const t = tone(state);
-    drawText(buf, big, fmt(state.now), cx, gfx.pos.value, t === 'green' ? GREEN : t === 'red' ? RED : null);
-    drawLabel(buf, state.standing ? labels.idle : labels.now, cx, gfx.pos.unit);
-    drawText(buf, mid, '∅ ' + fmt(state.avg), cx, gfx.pos.avg);
-    return buf;
+// The panel is drawn as two layers, so the live figure (which changes all the
+// time) is sent to the cluster without the average (which seldom does).
+const SPLIT = 110;                        // live: rows 0 .. SPLIT, average: SPLIT .. H
+
+function canvas(y0, h) {
+    return { buf: Buffer.from(base.slice(y0 * W * 4, (y0 + h) * W * 4)), y0: y0, h: h };
 }
 
-module.exports = { render: render, tone: tone, width: W, height: H };
+/* The live figure and its unit: W x SPLIT. state: { now, standing, avg } */
+function renderLive(state) {
+    const cv = canvas(0, SPLIT);
+    const t = tone(state);
+    drawText(cv, big, fmt(state.now), W / 2, gfx.pos.value, t === 'green' ? GREEN : t === 'red' ? RED : null);
+    drawLabel(cv, state.standing ? labels.idle : labels.now, W / 2, gfx.pos.unit);
+    return cv.buf;
+}
+
+/* The M stripes and the average: W x (H - SPLIT). */
+function renderAvg(avg) {
+    const cv = canvas(SPLIT, H - SPLIT);
+    drawText(cv, mid, '∅ ' + fmt(avg), W / 2, gfx.pos.avg);
+    return cv.buf;
+}
+
+/* The whole panel (previews and tests). */
+function render(state) {
+    return Buffer.concat([renderLive(state), renderAvg(state.avg)]);
+}
+
+module.exports = { render: render, renderLive: renderLive, renderAvg: renderAvg, tone: tone, width: W, height: H, split: SPLIT };

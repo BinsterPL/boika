@@ -62,8 +62,8 @@ gdy napis zniknie.
 Dopóki napis albo pasek jest na zegarach, auto chowa swoje okno ze spalaniem. Dlatego
 BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 
-- duże **spalanie chwilowe** z podpisem „l/100 km”, odświeżane co sekundę
-  i wygładzone przez około sekundę. Na postoju (poniżej 5 km/h) w l/h.
+- duże **spalanie chwilowe** z podpisem „l/100 km”, odświeżane co 2 sekundy
+  i wygładzone. Na postoju (poniżej 5 km/h) w l/h.
   Liczone z zużycia paliwa podawanego przez sterownik silnika (ten sam kanał diagnostyczny
   tylko do odczytu co DPF) i prędkości auta,
 - paski M,
@@ -72,6 +72,10 @@ BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 
 Duża liczba zmienia kolor: **zielony**, gdy palisz wyraźnie mniej niż średnia, **czerwony** przy
 mocnym gazie (ponad dwa razy średnia i ponad 12 l/100 km), biały pomiędzy.
+
+Liczba i średnia są osobnymi warstwami, a liczba trafia na zegary najwyżej co 2 s i tylko gdy się
+zmieni, żeby nie obciążać jednostki (przy częstszym odświeżaniu zacinała się muzyka i mapa CarPlay).
+W tle, do kosztów tras, zużycie paliwa jest czytane co 10 s.
 
 Gdy napis znika, okno też znika i wraca fabryczne. Odczyt działa szybko tylko wtedy,
 gdy okno jest widoczne. Pozycję można zmienić w `/var/opt/boika-badge.json`

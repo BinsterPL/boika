@@ -194,13 +194,21 @@ const warmLayer = cr.image({
     sampling: 'nearest', visible: 0
 });
 
-// Where the cluster's consumption widget is (measured on an F44 cluster photo).
-const consLayer = cr.image({
-    target: 'panel', klass: 'overlay', z: 8,
-    x: Math.round(num('cons-x', 'consX', 1490)), y: Math.round(num('cons-y', 'consY', 262)),
-    w: consView.width, h: consView.height, iw: consView.width, ih: consView.height,
-    sampling: 'nearest', visible: 0
-});
+// Where the cluster's consumption widget is (measured on an F44 cluster photo):
+// two layers, the live figure and the average, so a new live figure sends only
+// its own part to the cluster.
+const CONS_X = Math.round(num('cons-x', 'consX', 1490));
+const CONS_Y = Math.round(num('cons-y', 'consY', 262));
+const CONS_LIVE_MS = 2000;     // the live figure goes to the cluster at most this often
+function consPart(y, h) {
+    return cr.image({
+        target: 'panel', klass: 'overlay', z: 8, x: CONS_X, y: CONS_Y + y,
+        w: consView.width, h: h, iw: consView.width, ih: h, sampling: 'nearest', visible: 0
+    });
+}
+const consLive = consPart(0, consView.split);
+const consAvg = consPart(consView.split, consView.height - consView.split);
+const consLayers = [consLive, consAvg];
 
 let grid = null;
 let gridPx = null;
@@ -356,7 +364,10 @@ function dec(n, d) {
 }
 
 /* ---- average consumption, while the panel hides the cluster's own ---- */
-const cons = { trip1: null, trip2: null, unit: 'l/100 km', now: null, standing: true, drawn: null, visible: false, timers: [] };
+const cons = {
+    trip1: null, trip2: null, unit: 'l/100 km', now: null, standing: true,
+    liveKey: null, liveAt: 0, liveTimer: null, avgKey: null, visible: false, timers: []
+};
 let tripWatch = null;
 let fuelWatch = null;
 
@@ -371,28 +382,57 @@ function consValue() {
 function consUpdate() {
     const v = consValue();
     const panelUp = consMode !== 'off' && (shown || warmVisible);
-    if (fuelWatch) fuelWatch.rate(panelUp ? 1000 : 3000);
+    if (fuelWatch) fuelWatch.rate(panelUp ? 2000 : 10000);
     const want = panelUp && (v !== null || cons.now !== null);
     if (want) {
-        const st = { now: cons.now === null ? null : Math.round(cons.now * 10) / 10, standing: cons.standing, avg: v };
-        const key = JSON.stringify(st);
-        if (key !== cons.drawn) {
-            cons.drawn = key;
-            cr.pixels(consLayer, null, consView.render(st));
+        consDrawLive(false);
+        const avgKey = String(v);
+        if (avgKey !== cons.avgKey) {
+            cons.avgKey = avgKey;
+            cr.pixels(consAvg, null, consView.renderAvg(v));
         }
-        if (cons.visible) return;
-        cons.timers.forEach(clearTimeout);
-        cons.timers = [];
-        cons.visible = true;
-        cr.set(consLayer, { opacity: 0, visible: true });
-        fade([consLayer], 0, 1, FADE_IN_MS, consLater);
+        if (!cons.visible) {
+            cons.timers.forEach(clearTimeout);
+            cons.timers = [];
+            cons.visible = true;
+            consLayers.forEach(function (l) { cr.set(l, { opacity: 0, visible: true }); });
+            fade(consLayers, 0, 1, FADE_IN_MS, consLater);
+        }
     } else if (cons.visible) {
         cons.timers.forEach(clearTimeout);
         cons.timers = [];
         cons.visible = false;
-        fade([consLayer], 1, 0, FADE_OUT_MS, consLater, function () { cr.set(consLayer, { visible: false }); });
+        clearTimeout(cons.liveTimer);
+        cons.liveTimer = null;
+        fade(consLayers, 1, 0, FADE_OUT_MS, consLater, function () {
+            consLayers.forEach(function (l) { cr.set(l, { visible: false }); });
+        });
     }
     if (tripWatch) tripWatch.setPoll(want ? 5000 : clients.length ? 10000 : 30000);
+}
+
+/* The live figure, sent only when what it shows changes, and at most every
+ * CONS_LIVE_MS (a change in between waits for its turn). */
+function consDrawLive(now) {
+    const st = {
+        now: cons.now === null ? null : Math.round(cons.now * 10) / 10,
+        standing: cons.standing, avg: consValue()
+    };
+    const key = [st.now, st.standing, consView.tone(st)].join('|');
+    if (key === cons.liveKey) return;
+    const wait = cons.liveAt + CONS_LIVE_MS - Date.now();
+    if (!now && cons.liveKey !== null && wait > 0) {
+        if (!cons.liveTimer) {
+            cons.liveTimer = setTimeout(function () {
+                cons.liveTimer = null;
+                if (cons.visible) consDrawLive(true);
+            }, wait);
+        }
+        return;
+    }
+    cons.liveKey = key;
+    cons.liveAt = Date.now();
+    cr.pixels(consLive, null, consView.renderLive(st));
 }
 
 function onAvg(a) {
@@ -798,7 +838,7 @@ cr.connect();
 temps = engine.watch(onTemps, log);
 tripWatch = trip.watch(onAvg, log);
 fuelWatch = fuel.watch(onLive, log);
-fuelWatch.rate(3000);
+fuelWatch.rate(10000);
 batteryWatch = battery.watch(onVolts, log);
 tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
 engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 10000);
@@ -825,11 +865,12 @@ function stop() {
     trips.flush();
     clearTimeout(notes.timer);
     cons.timers.forEach(clearTimeout);
+    clearTimeout(cons.liveTimer);
     try {
         cr.set(stripes, { visible: false });
         cr.set(text, { visible: false });
         cr.set(warmLayer, { visible: false });
-        cr.set(consLayer, { visible: false });
+        consLayers.forEach(function (l) { cr.set(l, { visible: false }); });
         if (grid) cr.set(grid, { visible: false });
     } catch (e) { /* closing anyway */ }
     control.close();

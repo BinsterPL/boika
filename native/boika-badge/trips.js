@@ -15,7 +15,7 @@ const fs = require('fs');
 
 const FILE = process.env.BOIKA_TRIPS || '/var/opt/boika-trips.json';
 const END_MS = parseInt(process.env.BOIKA_TRIP_END_MS, 10) || 3 * 60000;
-const MAX_STEP_MS = 5000;        // a longer gap between reads adds nothing (asleep, link lost)
+const MAX_STEP_MS = 15000;       // a longer gap between reads adds nothing (asleep, link lost)
 const SAVE_MS = 60000;
 const KEEP_DAYS = 62;
 const MIN_KM = 0.3;              // shorter is no trip (moved in the drive, started and stopped)

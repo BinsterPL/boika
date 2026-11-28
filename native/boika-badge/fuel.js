@@ -75,7 +75,7 @@ function watch(onLive, log) {
     function report() {
         let now = null;
         const standing = speed === null || speed < SLOW_KMH;
-        if (lph !== null && Date.now() - lphAt < 3000) now = standing ? lph : lph / speed * 100;
+        if (lph !== null && Date.now() - lphAt < Math.max(3000, every + 1000)) now = standing ? lph : lph / speed * 100;
         try {
             onLive({ now: now, standing: standing, lph: lastRate, kmh: speed, t: Date.now() });
         } catch (e) { log('spalanie: ' + e.message); }
