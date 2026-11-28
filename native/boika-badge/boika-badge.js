@@ -30,7 +30,8 @@
 // (fuel.js), and goes when the panel is released.
 //
 // Trips (trips.js): fuel and distance of every drive, priced at the fuel price
-// set in the app; the last trip ("14 KM · 7,80 ZŁ") and the battery voltage
+// set in the app; tyre pressures (a car from above, a low tyre amber, tyres.js),
+// the last trip ("14 KM · 7,80 ZŁ") and the battery voltage
 // ("AKU 14,2 V", amber when out of 12.0-15.3 V) show under the badge at a start.
 //
 // Control socket for the iDrive app: /dev/shm/boika-badge/ctl.sock, one JSON
@@ -188,6 +189,7 @@ const fuel = require('./fuel.js');
 const battery = require('./battery.js');
 const tripsLib = require('./trips.js');
 const field = require('./field.js');
+const tyres = require('./tyres.js');
 const warmLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 9,
     x: Math.round(PANEL_W / 2 - warmbar.width / 2), y: Y + H + 2,
@@ -210,6 +212,13 @@ function consPart(y, h) {
         w: consView.width, h: h, iw: consView.width, ih: h, sampling: 'nearest', visible: 0
     });
 }
+// Tyre pressures under the badge, in the bar's place while they show.
+const tyreLayer = cr.image({
+    target: 'panel', klass: 'overlay', z: 9,
+    x: Math.round(PANEL_W / 2 - tyres.width / 2), y: Y + H + 4,
+    w: tyres.width, h: tyres.height, iw: tyres.width, ih: tyres.height, sampling: 'nearest', visible: 0
+});
+
 const consLive = consPart(0, consView.split);
 const consAvg = consPart(consView.split, consView.height - consView.split);
 const consLayers = [consLive, consAvg];
@@ -350,6 +359,7 @@ function slotContent() {
         return { dpf: 'regen', frac: f };
     }
     if (dpfEnabled && dpfUi.phase) return { dpf: dpfUi.phase };
+    if (notes.cur && notes.cur.tyres) return null;       // the tyre panel takes the bar's place
     if (notes.cur) return notes.cur;
     if (warm.phase === 'ready') return { ready: true };
     if (warm.phase === 'warming') {
@@ -375,7 +385,69 @@ function slotUpdate() {
         warmVisible = false;
         fade([warmLayer], 1, 0, FADE_OUT_MS, warmLater, function () { cr.set(warmLayer, { visible: false }); });
     }
+    tyreUpdate();
     consUpdate();
+}
+
+/* ---- tyre pressures ---- */
+const tyre = { p: [null, null, null, null], t: [null, null, null, null], lows: [], visible: false, drawn: null, timers: [], wanted: 0, lowKey: '' };
+let tyreWatch = null;
+let tyreTargetWatch = null;
+
+function tyreLater(ms, fn) {
+    tyre.timers.push(setTimeout(fn, ms));
+}
+
+function tyreUpdate() {
+    const want = !!(notes.cur && notes.cur.tyres) && !(dpfEnabled && dpfUi.phase);
+    if (want) {
+        const key = JSON.stringify([tyre.p, tyre.lows]);
+        if (key !== tyre.drawn) {
+            tyre.drawn = key;
+            cr.pixels(tyreLayer, null, tyres.render(tyre.p, tyre.lows));
+        }
+        if (tyre.visible) return;
+        tyre.timers.forEach(clearTimeout);
+        tyre.timers = [];
+        tyre.visible = true;
+        cr.set(tyreLayer, { opacity: 0, visible: true });
+        fade([tyreLayer], 0, 1, FADE_IN_MS, tyreLater);
+    } else if (tyre.visible) {
+        tyre.timers.forEach(clearTimeout);
+        tyre.timers = [];
+        tyre.visible = false;
+        fade([tyreLayer], 1, 0, FADE_OUT_MS, tyreLater, function () { cr.set(tyreLayer, { visible: false }); });
+    }
+}
+
+function onTyrePressure(v) {
+    tyre.p = tyres.pressures(v);
+    tyre.lows = tyres.low(tyre.p, tyre.t);
+    const known = tyre.p.filter(function (x) { return x !== null; }).length;
+    const lowKey = tyre.lows.join(',');
+    // after a start: once the wheels' sensors have woken (they send only once moving)
+    if (tyre.wanted && known >= 3) {
+        if (Date.now() - tyre.wanted < 5 * 60000) {
+            log('opony: ' + tyre.p.map(function (x) { return x === null ? '--' : x.toFixed(1); }).join(' ') + ' bar' + (lowKey ? ' (za niskie: ' + lowKey + ')' : ''));
+            note({ tyres: true, ms: tyre.lows.length ? 15000 : NOTE_MS });
+        }
+        tyre.wanted = 0;
+        tyre.lowKey = lowKey;
+    } else if (known >= 3 && lowKey && lowKey !== tyre.lowKey) {
+        // a tyre went low while driving: shown at once
+        log('opony: za niskie ' + lowKey);
+        tyre.lowKey = lowKey;
+        note({ tyres: true, ms: 15000 });
+    } else if (known >= 3) {
+        tyre.lowKey = lowKey;
+    }
+    if (tyre.visible) tyreUpdate();
+    broadcast();
+}
+
+function onTyreTarget(v) {
+    tyre.t = tyres.targets(v);
+    tyre.lows = tyres.low(tyre.p, tyre.t);
 }
 
 /* ---- notes at a start: battery voltage, the last trip ---- */
@@ -389,7 +461,7 @@ function note(n) {
 function nextNote() {
     clearTimeout(notes.timer);
     notes.cur = notes.queue.shift() || null;
-    notes.timer = notes.cur ? setTimeout(nextNote, NOTE_MS) : null;
+    notes.timer = notes.cur ? setTimeout(nextNote, notes.cur.ms || NOTE_MS) : null;
     slotUpdate();
 }
 
@@ -551,6 +623,7 @@ function driveStart() {
         if (e !== null) note({ eko: e });
     }
     akuWanted = Date.now() + AKU_SETTLE_MS;
+    tyre.wanted = Date.now();
     if (batteryWatch) batteryWatch.wake();
 }
 
@@ -794,6 +867,7 @@ function status() {
             eco: trips.ecoStats(), currentEco: trips.eco(trips.current()), lastEco: trips.eco(trips.last())
         },
         tank: { level: tankLevel, size: trips.tankL() },
+        tyres: { p: tyre.p, t: tyre.t, low: tyre.lows },
         dpfHistory: trips.dpfHistory()
     };
 }
@@ -923,6 +997,8 @@ fuelWatch = fuel.watch(onLive, log);
 fuelWatch.rate(10000);
 batteryWatch = battery.watch(onVolts, log);
 tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
+tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 15000);
+tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 60000);
 engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 10000);
 dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
     pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
@@ -944,6 +1020,9 @@ function stop() {
     batteryWatch.stop();
     engineWatch.stop();
     tankWatch.stop();
+    tyreWatch.stop();
+    tyreTargetWatch.stop();
+    tyre.timers.forEach(clearTimeout);
     trips.flush();
     clearTimeout(notes.timer);
     cons.timers.forEach(clearTimeout);
@@ -953,6 +1032,7 @@ function stop() {
         cr.set(stripes, { visible: false });
         cr.set(text, { visible: false });
         cr.set(warmLayer, { visible: false });
+        cr.set(tyreLayer, { visible: false });
         consLayers.forEach(function (l) { cr.set(l, { visible: false }); });
         if (grid) cr.set(grid, { visible: false });
     } catch (e) { /* closing anyway */ }

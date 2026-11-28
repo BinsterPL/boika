@@ -105,6 +105,14 @@ dłużej niż 3 minuty (postój start-stop na światłach jej nie przerywa) albo
 Dane tras są w `/var/opt/boika-trips.json` (ostatnie 62 dni). Napięcie jest czytane ze sterownika
 silnika (UDS F442 / OBD 42), tylko do odczytu, co 30 s.
 
+## Ciśnienie w oponach
+
+Po starcie, gdy czujniki w kołach się obudzą (w czasie jazdy), pod napisem przez 6 s widać auto
+z góry i ciśnienie przy każdym kole w barach. Opona o 0,2 bara lub więcej poniżej ciśnienia
+zadanego w aucie świeci na pomarańczowo z „!”, a panel zostaje 15 s. Gdy opona zacznie tracić
+powietrze w czasie jazdy, panel pojawia się od razu. W kafelku: „Opony: 2,3 · 2,3 · 2,4 · 2,4 bar”.
+Odczyt z `de.bmw.infotainment.vehicle.TPMS` (tylko do odczytu, co 15 s).
+
 ## Wskaźnik wypalania DPF (diesle B47 / B57, np. 218d)
 
 Gdy filtr cząstek stałych się wypala, pod napisem pojawia się „WYPALANIE” z paskiem,

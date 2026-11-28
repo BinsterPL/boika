@@ -214,6 +214,21 @@ class BadgeControl extends EventEmitter {
         return `Bak: ~${Math.round(k.level)} l · do pełna ~${Math.round(free)} l ≈ ${Math.round(free * price)} zł`;
     }
 
+    /* "Opony: 2,3 · 2,3 · 2,4 · 2,4 bar (P przód za niskie)" - front left, front right, rear left, rear right. */
+    tyresText() {
+        const t = this.connected() && this.status && this.status.tyres;
+        if (!t) {
+            return '';
+        }
+        if (!t.p || t.p.every((v) => v === null)) {
+            return 'Opony: brak odczytu (czujniki budzą się w czasie jazdy)';
+        }
+        const names = ['lewe przód', 'prawe przód', 'lewe tył', 'prawe tył'];
+        const v = t.p.map((x) => (typeof x === 'number' ? dec(x, 1) : '--')).join(' · ');
+        const low = (t.low || []).map((i) => names[i]);
+        return `Opony: ${v} bar` + (low.length ? ` · za niskie: ${low.join(', ')}` : '');
+    }
+
     /* The last three regenerations: "Wypalenia: 26.11 ✓ po 482 km · 14.11 ✗ przerwane" */
     dpfHistoryText() {
         const h = this.connected() && this.status && this.status.dpfHistory;
