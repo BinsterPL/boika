@@ -273,10 +273,13 @@ class BadgeControl extends EventEmitter {
             temp = ` · płyn ${Math.round(s.coolant)}°C`;
         }
         const aku = typeof s.battery === 'number' ? ` · aku ${dec(s.battery, 1)} V` : '';
+        const c = s.consumption;
+        const from = { auto: '', trasa: ' (z trasy)', ostatnia: ' (z ost. trasy)' };
+        const avg = c && c.mode !== 'off' ? (typeof c.avg === 'number' ? ` · śr. ${dec(c.avg, 1)}${from[c.avgFrom] || ''}` : ' · śr. brak') : '';
         const wanted = s.shown || s.warmPhase === 'warming' || s.warmPhase === 'ready';
         const p = s.panel && PANEL_LABELS[s.panel.state];
         const cluster = wanted && p ? ` · ${p}` : '';
-        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}${temp}${aku}${cluster}`;
+        return `Tryb: ${label}${extra}${s.shown ? ' · widoczny' : ''}${temp}${aku}${avg}${cluster}`;
     }
 
     _send(obj) {

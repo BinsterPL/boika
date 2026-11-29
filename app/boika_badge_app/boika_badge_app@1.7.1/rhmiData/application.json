@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "1.7.0",
+  "schemaVersion": "1.7.1",
   "application": {
     "uuid": "6f310e91-d40f-4c25-9c6f-25e7d3ac8760",
     "type": "OnlineApp",
     "name": "boika_badge_app",
     "vendor": "BinsterPL",
-    "version": "1.7.0",
+    "version": "1.7.1",
     "defaultLanguage": "en_GB",
     "uiDescriptions": [
       {

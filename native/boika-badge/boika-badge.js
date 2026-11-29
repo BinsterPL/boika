@@ -481,8 +481,18 @@ function consLater(ms, fn) {
     cons.timers.push(setTimeout(fn, ms));
 }
 
+/* The average shown: the trip computer's; without one, this trip's own figure
+ * (from 1 km), else the last trip's. avgFrom says which, for the app. */
+let avgFrom = null;
 function consValue() {
-    return consMode === 'trip2' ? cons.trip2 : cons.trip1;
+    const car = consMode === 'trip2' ? cons.trip2 : cons.trip1;
+    if (car !== null) { avgFrom = 'auto'; return car; }
+    const own = function (t) { return t && t.km >= 1 ? Math.round(t.l / t.km * 1000) / 10 : null; };
+    const cur = own(trips.current());
+    if (cur !== null) { avgFrom = 'trasa'; return cur; }
+    const last = own(trips.last());
+    avgFrom = last !== null ? 'ostatnia' : null;
+    return last;
 }
 
 function consUpdate() {
@@ -860,7 +870,7 @@ function status() {
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
         panel: panel,
         dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
-        consumption: { readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
+        consumption: { avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
         battery: volts === null ? null : Math.round(volts * 100) / 100,
         trips: {
             price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),

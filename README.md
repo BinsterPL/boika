@@ -68,7 +68,8 @@ BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
   Liczone z zużycia paliwa podawanego przez sterownik silnika (ten sam kanał diagnostyczny
   tylko do odczytu co DPF) i prędkości auta,
 - paski M,
-- **∅ średnie spalanie** (duża liczba pod paskami) z komputera pokładowego (`KombiIF.statusBordcomputerAverage`),
+- **∅ średnie spalanie** (duża liczba pod paskami) z komputera pokładowego (`KombiIF.statusBordcomputerAverage`);
+  gdy auto go nie poda, średnia z bieżącej (od 1 km) albo ostatniej trasy policzona przez BOIKA,
   odczytywane co 5 s, trasa 1 albo 2 do wyboru w kafelku.
 
 Duża liczba jest biała. Kolorowanie (zielony poniżej średniej, czerwony przy mocnym gazie) można
