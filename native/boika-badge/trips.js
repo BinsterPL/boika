@@ -177,6 +177,15 @@ function create(log, onClosed) {
             save(true);
         },
         dpfHistory: function () { return (st.dpf || []).slice(-3).reverse(); },
+        /* The engine unit's fuel rate times this is the car's own figure (learned in fuelcal.js). */
+        fuelK: function () { return typeof st.fuelK === 'number' ? st.fuelK : 1; },
+        fuelKLearned: function () { return st.fuelKN || 0; },
+        setFuelK: function (k, n) {
+            st.fuelK = Math.round(k * 1000) / 1000;
+            st.fuelKN = n;
+            dirty = true;
+            save(true);
+        },
         /* { today, week, month }: each { km, l, cost }, the trip going on included. */
         totals: function () {
             const now = Date.now();

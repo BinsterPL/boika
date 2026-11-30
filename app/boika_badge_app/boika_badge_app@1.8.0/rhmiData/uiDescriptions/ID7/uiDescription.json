@@ -199,6 +199,28 @@
             }
           ]
         },
+        "28": {
+          "type": "label",
+          "name": "bkCal",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "31": {
           "type": "button",
           "name": "bkAlways",

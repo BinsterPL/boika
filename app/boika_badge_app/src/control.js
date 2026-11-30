@@ -214,6 +214,18 @@ class BadgeControl extends EventEmitter {
         return `Bak: ~${Math.round(k.level)} l · do pełna ~${Math.round(free)} l ≈ ${Math.round(free * price)} zł`;
     }
 
+    /* How the engine unit's fuel figure is corrected to the car's own (learned from the trip computer). */
+    calText() {
+        const c = this.connected() && this.status && this.status.consumption;
+        if (!c || typeof c.k !== 'number') {
+            return '';
+        }
+        if (!c.kN) {
+            return 'Kalibracja spalania: uczy się (po ok. 15 km jazdy)';
+        }
+        return `Kalibracja spalania: ×${dec(c.k, 2)} (z ${c.kN} odcinków po 15 km)`;
+    }
+
     /* "Opony: 2,3 · 2,3 · 2,4 · 2,4 bar (P przód za niskie)" - front left, front right, rear left, rear right. */
     tyresText() {
         const t = this.connected() && this.status && this.status.tyres;

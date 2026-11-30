@@ -5,7 +5,7 @@
       "id": "boika-badge",
       "kind": "tool",
       "title": "BOIKA badge",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "path": "native/boika-badge",
       "mguHmi": [
         "ID7"
@@ -20,7 +20,7 @@
       "id": "boika_badge_app",
       "kind": "app",
       "title": "BOIKA badge (iDrive)",
-      "version": "1.7.1",
+      "version": "1.8.0",
       "path": "app/boika_badge_app",
       "build": "unit",
       "mguHmi": [
@@ -28,7 +28,7 @@
       ],
       "uninstallable": true,
       "requires": {
-        "boika-badge": "2.3.0",
+        "boika-badge": "2.4.0",
         "app-privacy": "1.0.0"
       }
     }

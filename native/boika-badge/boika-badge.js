@@ -190,6 +190,7 @@ const battery = require('./battery.js');
 const tripsLib = require('./trips.js');
 const field = require('./field.js');
 const tyres = require('./tyres.js');
+const fuelcal = require('./fuelcal.js');
 const warmLayer = cr.image({
     target: 'panel', klass: 'overlay', z: 9,
     x: Math.round(PANEL_W / 2 - warmbar.width / 2), y: Y + H + 2,
@@ -589,6 +590,7 @@ function consDrawLive(now) {
 }
 
 function onAvg(a) {
+    cal.average(a.trip1);
     const changed = a.trip1 !== cons.trip1 || a.trip2 !== cons.trip2;
     cons.trip1 = a.trip1;
     cons.trip2 = a.trip2;
@@ -597,12 +599,19 @@ function onAvg(a) {
     if (changed) broadcast();
 }
 
+let lastRawT = null;
 function onLive(l) {
-    cons.now = l.now;
+    // the engine unit's rate, unscaled, added up for the calibration; then the learned factor
+    if (typeof l.lph === 'number' && lastRawT !== null) cal.raw(l.lph * Math.min(l.t - lastRawT, 15000) / 3600000);
+    lastRawT = typeof l.lph === 'number' ? l.t : null;
+    const k = cal.k();
+    const now = l.now === null ? null : l.now * k;
+    const lph = typeof l.lph === 'number' ? l.lph * k : l.lph;
+    cons.now = now;
     cons.standing = l.standing;
     consUpdate();
     const had = !!trips.current();
-    trips.feed(l.lph, l.kmh, engineRunning, l.t, consView.tone({ now: l.now, standing: l.standing, avg: consValue() }) === 'green');
+    trips.feed(lph, l.kmh, engineRunning, l.t, consView.tone({ now: now, standing: l.standing, avg: consValue() }) === 'green');
     if (!had && trips.current()) driveStart();
     if (clients.length && Date.now() - lastTripBroadcast > 5000) {
         lastTripBroadcast = Date.now();
@@ -618,10 +627,12 @@ let akuWanted = 0;             // when a start's voltage note is due (0 = none)
 let lastTripShown = null;
 let batteryWatch = null;
 let tankWatch = null;
+let travelWatch = null;
 let tankLevel = null;           // litres in the tank, from the car
 let dpfRegenKm = null;          // distance since the last regeneration, when this one began
 let engineWatch = null;
 const trips = tripsLib.create(log, function () { broadcast(); });
+const cal = fuelcal.create(trips, log);
 
 /* A trip began (the engine runs, or fuel or speed shows it): what the last one cost, then the battery. */
 function driveStart() {
@@ -870,7 +881,7 @@ function status() {
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
         panel: panel,
         dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
-        consumption: { avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
+        consumption: { k: trips.fuelK(), kN: trips.fuelKLearned(), avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
         battery: volts === null ? null : Math.round(volts * 100) / 100,
         trips: {
             price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),
@@ -1003,6 +1014,9 @@ const control = startControl(arg('ctl') || '/dev/shm/boika-badge/ctl.sock');
 cr.connect();
 temps = engine.watch(onTemps, log);
 tripWatch = trip.watch(onAvg, log);
+travelWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusBordcomputerTravelData', function (s) {
+    if (s && typeof s === 'object') cal.travel(s.wayPassed);
+}, log, 10000);
 fuelWatch = fuel.watch(onLive, log);
 fuelWatch.rate(10000);
 batteryWatch = battery.watch(onVolts, log);
@@ -1030,6 +1044,7 @@ function stop() {
     batteryWatch.stop();
     engineWatch.stop();
     tankWatch.stop();
+    travelWatch.stop();
     tyreWatch.stop();
     tyreTargetWatch.stop();
     tyre.timers.forEach(clearTimeout);

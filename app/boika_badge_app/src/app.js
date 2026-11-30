@@ -38,6 +38,7 @@ const DPF_HIST_NAME = 'bkDpfHist';
 const ECO_NAME = 'bkEco';
 const TANK_NAME = 'bkTank';
 const TYRES_NAME = 'bkTyres';
+const CAL_NAME = 'bkCal';
 const BUTTONS = [
     { name: 'bkAlways', mode: 'always', label: () => 'Zawsze widoczny' },
     { name: 'bkStart', mode: 'start', label: (s) => `Tylko po starcie (${(s && s.startSeconds) || 30} s)` },
@@ -136,7 +137,7 @@ class BoikaBadgeApp extends OnlineApp {
         if (!this._state) {
             return Promise.reject(new Error(`uiDescription has no ${STATE_NAME}`));
         }
-        const names = [STATUS_NAME, DPF_STATUS_NAME, DPF_HIST_NAME, TRIP_NAME, TOTALS_NAME, ECO_NAME, TANK_NAME, TYRES_NAME].concat(BUTTONS.map((b) => b.name));
+        const names = [STATUS_NAME, DPF_STATUS_NAME, DPF_HIST_NAME, TRIP_NAME, TOTALS_NAME, ECO_NAME, TANK_NAME, TYRES_NAME, CAL_NAME].concat(BUTTONS.map((b) => b.name));
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
@@ -317,6 +318,7 @@ class BoikaBadgeApp extends OnlineApp {
         this._write(ECO_NAME, this._control.ecoText());
         this._write(TANK_NAME, this._control.tankText());
         this._write(TYRES_NAME, this._control.tyresText());
+        this._write(CAL_NAME, this._control.calText());
         const s = this._control.status;
         const current = this._control.mode();
         BUTTONS.forEach((b) => {
