@@ -231,7 +231,7 @@ const consLayers = [consLive, consAvg];
 const CONS_TEXT_MS = 500;
 // The live figure in green / red by the average (consColour in the config); white by default.
 const CONS_COLOUR = conf.consColour === true;      // the shown figure moves toward the reading this often
-const consText = { fill: 0, shadow: 0, timer: null, shown: null, str: null, tone: null, label: null };
+const consText = { fill: 0, shadow: 0, timer: null, shown: null, str: null, tone: null, label: null, state: null };
 const WHITE_RGBA = [0.95, 0.96, 0.97, 1];
 
 function consTextSetup() {
@@ -252,6 +252,22 @@ function consTextSetup() {
     consLayers.push(consText.shadow, consText.fill);
     cons.liveKey = null;
     log('spalanie na zywo jako tekst na zegarach');
+}
+
+/* After every (re)connect - cluster-render restarts when the store updates it, with
+ * this service running: the text layers are made then, hidden, while the panel may
+ * already be up, so what should show is shown again and the figure sent anew. */
+function consResync() {
+    consText.str = null;
+    consText.tone = null;
+    consText.label = null;
+    cons.liveKey = null;
+    cons.avgKey = null;
+    if (!cons.visible) return;
+    consLayers.forEach(function (l) { cr.set(l, { visible: true, opacity: OPACITY }); });
+    clearTimeout(consText.timer);
+    consText.timer = null;
+    consUpdate();
 }
 
 let grid = null;
@@ -881,7 +897,9 @@ function status() {
         warmup: warmEnabled, warmPhase: warm.phase, oil: warm.oil, coolant: warm.coolant,
         panel: panel,
         dpf: Object.assign({ on: dpfEnabled, phase: dpfUi.phase, last: dpfLast }, dpfState),
-        consumption: { k: trips.fuelK(), kN: trips.fuelKLearned(), avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
+        consumption: {
+            text: consText.fill ? (consText.state || 'ok') : (cr.texts ? 'odmowa' : 'brak (stary cluster-render)'),
+            k: trips.fuelK(), kN: trips.fuelKLearned(), avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
         battery: volts === null ? null : Math.round(volts * 100) / 100,
         trips: {
             price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),
@@ -988,6 +1006,7 @@ cr.on('ready', function () {
     cr.pixels(stripes, null, stripesPx);
     cr.pixels(text, null, textPx);
     consTextSetup();
+    consResync();
     if (firstReady) {
         firstReady = false;
         apply(true);
@@ -996,6 +1015,10 @@ cr.on('ready', function () {
 cr.on('disconnected', function () { log('rozlaczono, ponawiam'); });
 cr.on('layer', function (ref, state, reason) {
     log('warstwa ' + ref + ': ' + state + (reason ? ' (' + reason + ')' : ''));
+    if (ref && (ref === consText.fill || ref === consText.shadow) && (ref === consText.fill || state === 'error')) {
+        consText.state = state + (reason ? ' (' + reason + ')' : '');
+        broadcast();
+    }
 });
 cr.on('target', function (name, state, holder, reason) {
     log('cel ' + name + ': ' + state + (holder && holder !== 'none' ? ' (trzyma ' + holder + ')' : '') +
