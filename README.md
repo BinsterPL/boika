@@ -86,14 +86,6 @@ Gdy napis znika, okno też znika i wraca fabryczne. Odczyt działa szybko tylko 
 gdy okno jest widoczne. Pozycję można zmienić w `/var/opt/boika-badge.json`
 (`consX`, `consY`, domyślnie 1490 i 262).
 
-### Kalibracja spalania
-
-Zużycie paliwa ze sterownika silnika ma przelicznik z katalogu BMW, który nie musi pasować do
-każdego silnika. BOIKA sama go poprawia: co 15 km porównuje litry policzone przez komputer
-pokładowy (średnia × przejechane km trasy 1, `statusBordcomputerTravelData`) ze swoją sumą
-z tego samego odcinka i dopasowuje przelicznik (pierwszy odcinek w całości, kolejne po 30%).
-Przelicznik obejmuje spalanie chwilowe, koszty tras i eko. W kafelku: „Kalibracja spalania: ×1,35”.
-
 ## Koszt tras i akumulator
 
 BOIKA sumuje każdą jazdę: paliwo z chwilowego zużycia sterownika silnika i dystans z prędkości,

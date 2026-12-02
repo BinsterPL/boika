@@ -29,7 +29,7 @@ const RATE = [
 ];
 const BACKOFF_MS = 15000;      // after MISSES reads without a rate (engine off, unit asleep)
 const MISSES = 5;
-const TAU_MS = 1000;           // smoothing time constant
+const TAU_MS = 600;            // smoothing time constant
 const RESET_MS = 5000;         // a longer gap starts the smoothing again
 const SLOW_KMH = 5;
 
