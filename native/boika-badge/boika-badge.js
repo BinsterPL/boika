@@ -551,9 +551,8 @@ function consTextTick() {
     consText.timer = null;
     if (!cons.visible) return;
     const target = cons.now;
-    if (target === null) consText.shown = null;
-    else if (consText.shown === null || Math.abs(target - consText.shown) > 15) consText.shown = target;
-    else consText.shown += (target - consText.shown) * 0.7;
+    // straight to each reading: one update a reading, no in-between steps for the cluster
+    consText.shown = target;
     const shown = consText.shown === null ? null : Math.round(consText.shown * 10) / 10;
     const str = consView.fmt(shown);
     if (str !== consText.str) {
@@ -571,9 +570,7 @@ function consTextTick() {
         consText.label = cons.standing;
         cr.pixels(consLive, null, consView.renderLiveLabel(cons.standing));
     }
-    if (shown !== null && target !== null && Math.abs(target - consText.shown) > 0.05) {
-        consText.timer = setTimeout(consTextTick, CONS_TEXT_MS);
-    }
+
 }
 
 /* The live figure, sent only when what it shows changes, and at most every
@@ -1033,9 +1030,9 @@ fuelWatch = fuel.watch(onLive, log);
 fuelWatch.rate(10000);
 batteryWatch = battery.watch(onVolts, log);
 tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
-tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 15000);
-tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 60000);
-engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 10000);
+tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 60000);
+tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 300000);
+engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 30000);
 dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
     pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
     hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,

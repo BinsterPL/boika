@@ -77,7 +77,7 @@ włączyć w `/var/opt/boika-badge.json`: `"consColour": true`.
 
 Z cluster-render 0.8.11 lub nowszym duża liczba jest **tekstem rysowanym przez zegary**: czcionka
 idzie raz, a każda zmiana to tylko krótka wiadomość z liczbą (ok. 100 bajtów zamiast obrazka), więc
-liczba płynnie dochodzi do nowej wartości co pół sekundy bez obciążania jednostki. Ze starszym
+liczba zmienia się przy każdym nowym odczycie bez obciążania jednostki. Ze starszym
 cluster-render liczba jest obrazkiem wysyłanym najwyżej co 2 s (przy częstszym wysyłaniu obrazów
 zacinała się muzyka i mapa CarPlay). Średnia to osobna warstwa, wysyłana tylko przy zmianie.
 W tle, do kosztów tras, zużycie paliwa jest czytane co 10 s.
