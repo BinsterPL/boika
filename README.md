@@ -71,7 +71,7 @@ BOIKA rysuje przy zerze obrotomierza, bez ramki, jak fabryczne napisy:
 - paski M,
 - **∅ średnie spalanie** (duża liczba pod paskami) z komputera pokładowego (`KombiIF.statusBordcomputerAverage`);
   gdy auto go nie poda, średnia z bieżącej (od 1 km) albo ostatniej trasy policzona przez BOIKA,
-  odczytywane co 5 s, trasa 1 albo 2 do wyboru w kafelku.
+  odczytywane co 10 s, trasa 1 albo 2 do wyboru w kafelku.
 
 Duża liczba jest biała. Kolorowanie (zielony poniżej średniej, czerwony przy mocnym gazie) można
 włączyć w `/var/opt/boika-badge.json`: `"consColour": true`.
@@ -81,7 +81,7 @@ idzie raz, a każda zmiana to tylko krótka wiadomość z liczbą (ok. 100 bajt�
 liczba zmienia się przy każdym nowym odczycie bez obciążania jednostki. Ze starszym
 cluster-render liczba jest obrazkiem wysyłanym najwyżej co 2 s (przy częstszym wysyłaniu obrazów
 zacinała się muzyka i mapa CarPlay). Średnia to osobna warstwa, wysyłana tylko przy zmianie.
-W tle, do kosztów tras, zużycie paliwa jest czytane co 10 s.
+W tle, do kosztów tras, zużycie paliwa jest czytane co 15 s.
 
 Gdy napis znika, okno też znika i wraca fabryczne. Odczyt działa szybko tylko wtedy,
 gdy okno jest widoczne. Pozycję można zmienić w `/var/opt/boika-badge.json`
@@ -105,7 +105,7 @@ dłużej niż 3 minuty (postój start-stop na światłach jej nie przerywa) albo
   potem tyle, ile auto pokazało najwięcej (po tankowaniu do pełna).
 
 Dane tras są w `/var/opt/boika-trips.json` (ostatnie 62 dni). Napięcie jest czytane ze sterownika
-silnika (UDS F442 / OBD 42), tylko do odczytu, co 30 s.
+silnika (UDS F442 / OBD 42), tylko do odczytu, co 2 min.
 
 ## Ciśnienie w oponach
 
@@ -113,7 +113,7 @@ Po starcie, gdy czujniki w kołach się obudzą (w czasie jazdy), pod napisem pr
 z góry i ciśnienie przy każdym kole w barach. Opona o 0,2 bara lub więcej poniżej ciśnienia
 zadanego w aucie świeci na pomarańczowo z „!”, a panel zostaje 15 s. Gdy opona zacznie tracić
 powietrze w czasie jazdy, panel pojawia się od razu. W kafelku: „Opony: 2,3 · 2,3 · 2,4 · 2,4 bar”.
-Odczyt z `de.bmw.infotainment.vehicle.TPMS` (tylko do odczytu, co 15 s).
+Odczyt z `de.bmw.infotainment.vehicle.TPMS` (tylko do odczytu, co 2 min).
 
 ## Wskaźnik wypalania DPF (diesle B47 / B57, np. 218d)
 

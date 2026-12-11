@@ -46,6 +46,7 @@ function watch(onLive, log) {
     let misses = 0;
     let lph = null;            // smoothed
     let lphAt = 0;
+    let reads = 0;
 
     let speedCfg = null;
     try {
@@ -85,7 +86,9 @@ function watch(onLive, log) {
         timer = null;
         if (stopped || !every || busy) return;
         busy = true;
-        const speedRead = speedProxy && speedProxy.getValue
+        // the speed every other read (it changes slower than the fuel rate, and the car may notify it)
+        const wantSpeed = speed === null || (reads++ % 2) === 0;
+        const speedRead = wantSpeed && speedProxy && speedProxy.getValue
             ? someipq.tick(function () { return speedProxy.getValue(SPEED_FIELD, 1500); }).then(readSpeed, function () {})
             : Promise.resolve();
         speedRead.then(function () {

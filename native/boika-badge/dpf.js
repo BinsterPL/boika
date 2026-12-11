@@ -39,8 +39,8 @@ const REGEN_ON = 500;
 const REGEN_OFF = 450;
 const REGEN_HOLD_MS = 60000;
 const BURNT_G = 2;            // soot burnt that tells a cut-short regeneration from hot driving
-const POLL_MS = 20000;
-const POLL_HOT_MS = 8000;     // while hot or regenerating
+const POLL_MS = 60000;
+const POLL_HOT_MS = 15000;    // while hot or regenerating
 const IDENTIFY_RETRY_MS = 30000;
 const WAKE_MS = 60000;
 

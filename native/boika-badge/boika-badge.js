@@ -349,7 +349,7 @@ const warm = { phase: warmEnabled ? 'wait' : 'off', oil: null, coolant: null, dr
 let readyTimer = null;
 let temps = null;            // engine.watch(), set at start
 let panel = null;            // the cluster's panel slot: { state, reason }, from cluster-render
-const POLL_SLOW_MS = 15000;
+const POLL_SLOW_MS = 30000;
 
 /* Reads the temperature often while the bar is up or the app is open. */
 function updatePoll() {
@@ -516,7 +516,7 @@ function consValue() {
 function consUpdate() {
     const v = consValue();
     const panelUp = consMode !== 'off' && (shown || warmVisible);
-    if (fuelWatch) fuelWatch.rate(panelUp ? consReadMs : 10000);
+    if (fuelWatch) fuelWatch.rate(panelUp ? consReadMs : 15000);
     const want = panelUp && (v !== null || cons.now !== null);
     if (want) {
         consDrawLive(false);
@@ -544,7 +544,7 @@ function consUpdate() {
             consLayers.forEach(function (l) { cr.set(l, { visible: false }); });
         });
     }
-    if (tripWatch) tripWatch.setPoll(want ? 5000 : clients.length ? 10000 : 30000);
+    if (tripWatch) tripWatch.setPoll(want ? 10000 : clients.length ? 15000 : 60000);
 }
 
 /* Text mode: the unit as an image (only when it changes), the figure eased
@@ -1041,12 +1041,12 @@ const IDLE = { stop: function () {}, setPoll: function () {}, rate: function () 
 if (carReads) {
     tripWatch = trip.watch(onAvg, log);
     fuelWatch = fuel.watch(onLive, log);
-    fuelWatch.rate(10000);
+    fuelWatch.rate(15000);
     batteryWatch = battery.watch(onVolts, log);
-    tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
-    tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 60000);
-    tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 300000);
-    engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 30000);
+    tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 120000);
+    tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 120000);
+    tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 600000);
+    engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 60000);
     dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
         pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
         hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
