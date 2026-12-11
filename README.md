@@ -26,6 +26,7 @@ W aplikacjach auta pojawia się **Napis BOIKA**. Na stronie:
 | Wskaźnik rozgrzania: wł./wył. | włącza lub wyłącza pasek rozgrzewania |
 | Wskaźnik DPF: wł./wył. | włącza lub wyłącza wskaźnik wypalania filtra |
 | Średnie spalanie: trasa 1 / trasa 2 / wył. | które średnie spalanie pokazać na zegarach |
+| Odczyty z auta: wł./wył. | wył. = tylko napis i pasek oleju, bez okna spalania, DPF, akumulatora, opon i tras (do sprawdzenia, czy odczyty nie zacinają muzyki); usługa restartuje się przy zmianie |
 | Odświeżanie spalania: co 2 s / 1 s / 0,5 s | jak często czytać spalanie chwilowe, gdy okno jest widoczne (domyślnie 2 s; częściej = żywiej, ale więcej pracy dla jednostki) |
 | Cena ropy: … (+1 gr) / −1 gr | cena paliwa do liczenia kosztów tras |
 

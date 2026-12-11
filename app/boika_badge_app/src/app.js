@@ -50,6 +50,8 @@ const BUTTONS = [
         label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` },
     { name: 'bkCons', mode: null, cons: true,
         label: (s) => `Średnie spalanie: ${CONS_LABELS[(s && s.consumption && s.consumption.mode) || 'trip1']}` },
+    { name: 'bkReads', mode: null, reads: true,
+        label: (s) => `Odczyty z auta: ${s && s.carReads === false ? 'wył. (tylko napis)' : 'wł.'}` },
     { name: 'bkConsRate', mode: null, consRate: true,
         label: (s) => `Odświeżanie spalania: co ${RATE_LABELS[(s && s.consumption && s.consumption.readMs) || 2000]}` },
     { name: 'bkPriceUp', mode: null, price: 0.01,
@@ -152,6 +154,8 @@ class BoikaBadgeApp extends OnlineApp {
                 this._control.toggleDpf();
             } else if (b.cons) {
                 this._control.nextConsumption();
+            } else if (b.reads) {
+                this._control.toggleCarReads();
             } else if (b.consRate) {
                 this._control.nextConsRate();
             } else if (b.price) {

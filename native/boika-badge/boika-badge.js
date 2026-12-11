@@ -126,6 +126,8 @@ const AKU_LOW = 12.0;
 const AKU_HIGH = 15.3;
 const CONS_MODES = ['trip1', 'trip2', 'off'];
 let consMode = CONS_MODES.indexOf(arg('consumption') || conf.consumption) >= 0 ? (arg('consumption') || conf.consumption) : 'trip1';
+// Everything read from the car beyond the oil temperature; switched in the app (takes a restart).
+const carReads = conf.carReads !== false;
 let dpfEnabled = arg('dpf') !== undefined ? arg('dpf') !== 'off' : conf.dpf !== false;
 
 function unpack(part) {
@@ -889,6 +891,7 @@ function status() {
         consumption: {
             text: consText.fill ? (consText.state || 'ok') : (cr.texts ? 'odmowa' : 'brak (stary cluster-render)'),
             avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
+        carReads: carReads,
         battery: volts === null ? null : Math.round(volts * 100) / 100,
         trips: {
             price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),
@@ -925,6 +928,13 @@ function onCommand(m) {
         setDpf(m.on);
     } else if (m.cmd === 'consumption' && CONS_MODES.indexOf(m.value) >= 0) {
         setConsumption(m.value);
+    } else if (m.cmd === 'carReads' && typeof m.on === 'boolean') {
+        if (m.on !== carReads) {
+            saveConfig({ carReads: m.on });
+            log('odczyty z auta: ' + (m.on ? 'wl' : 'wyl') + ', restart uslugi');
+            // systemd starts the service again (Restart=on-failure) with the new setting
+            setTimeout(function () { stop(75); }, 300);
+        }
     } else if (m.cmd === 'consRate' && CONS_READ_CHOICES.indexOf(m.ms) >= 0) {
         setConsReadMs(m.ms);
     } else if (m.cmd === 'price' && typeof m.delta === 'number') {
@@ -1025,22 +1035,32 @@ cr.on('error', function (e) { log('blad: ' + (e && e.message ? e.message : e)); 
 const control = startControl(arg('ctl') || '/dev/shm/boika-badge/ctl.sock');
 cr.connect();
 temps = engine.watch(onTemps, log);
-tripWatch = trip.watch(onAvg, log);
-fuelWatch = fuel.watch(onLive, log);
-fuelWatch.rate(10000);
-batteryWatch = battery.watch(onVolts, log);
-tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
-tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 60000);
-tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 300000);
-engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 30000);
-dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
-    pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
-    hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
-    holdMs: num('dpf-hold', 'dpfHoldMs', -1) >= 0 ? num('dpf-hold', 'dpfHoldMs', -1) : undefined
-});
+// "Odczyty z auta: wył." (carReads false): only the badge and the oil's warm-up; nothing
+// else asked of the car, no consumption panel - to tell whether the reads make audio stutter.
+const IDLE = { stop: function () {}, setPoll: function () {}, rate: function () {}, wake: function () {} };
+if (carReads) {
+    tripWatch = trip.watch(onAvg, log);
+    fuelWatch = fuel.watch(onLive, log);
+    fuelWatch.rate(10000);
+    batteryWatch = battery.watch(onVolts, log);
+    tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 30000);
+    tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 60000);
+    tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 300000);
+    engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 30000);
+    dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
+        pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
+        hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
+        holdMs: num('dpf-hold', 'dpfHoldMs', -1) >= 0 ? num('dpf-hold', 'dpfHoldMs', -1) : undefined
+    });
+} else {
+    log('odczyty z auta wylaczone: tylko napis i pasek oleju');
+    consMode = 'off';
+    tripWatch = fuelWatch = batteryWatch = tankWatch = tyreWatch = tyreTargetWatch = engineWatch = dpfWatch = IDLE;
+}
 updatePoll();
 
-function stop() {
+/* code: the exit code; non-zero makes systemd start the service again (Restart=on-failure). */
+function stop(code) {
     clearTimers();
     clearTimeout(readyTimer);
     warmTimers.forEach(clearTimeout);
@@ -1071,7 +1091,7 @@ function stop() {
     } catch (e) { /* closing anyway */ }
     control.close();
     cr.close();
-    setTimeout(function () { process.exit(0); }, 150);
+    setTimeout(function () { process.exit(typeof code === 'number' ? code : 0); }, 150);
 }
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "id": "boika_badge_app",
-  "version": "1.8.0",
-  "tree": "boika_badge_app@1.8.0",
+  "version": "1.9.0",
+  "tree": "boika_badge_app@1.9.0",
   "modules": [
     "src/app.js",
     "src/control.js"

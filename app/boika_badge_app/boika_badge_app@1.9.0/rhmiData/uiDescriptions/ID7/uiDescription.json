@@ -375,6 +375,28 @@
             }
           ]
         },
+        "41": {
+          "type": "button",
+          "name": "bkReads",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Odczyty z auta: wł.",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "40": {
           "type": "button",
           "name": "bkConsRate",

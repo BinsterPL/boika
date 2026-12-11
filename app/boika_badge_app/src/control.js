@@ -153,6 +153,12 @@ class BadgeControl extends EventEmitter {
         this._send({ cmd: 'consumption', value: next });
     }
 
+    /* Everything read from the car beyond the oil on or off (the service restarts for it). */
+    toggleCarReads() {
+        const on = !(this.status && this.status.carReads === false);
+        this._send({ cmd: 'carReads', on: !on });
+    }
+
     /* Live consumption read every 2 s -> 1 s -> 0.5 s -> 2 s. */
     nextConsRate() {
         const c = this.status && this.status.consumption;
