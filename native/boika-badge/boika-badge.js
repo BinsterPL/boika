@@ -349,7 +349,7 @@ const warm = { phase: warmEnabled ? 'wait' : 'off', oil: null, coolant: null, dr
 let readyTimer = null;
 let temps = null;            // engine.watch(), set at start
 let panel = null;            // the cluster's panel slot: { state, reason }, from cluster-render
-const POLL_SLOW_MS = 30000;
+const POLL_SLOW_MS = 5 * 60000;    // the oil outside the warm-up and with the app closed
 
 /* Reads the temperature often while the bar is up or the app is open. */
 function updatePoll() {
@@ -411,6 +411,9 @@ function slotUpdate() {
 const tyre = { p: [null, null, null, null], t: [null, null, null, null], lows: [], visible: false, drawn: null, timers: [], wanted: 0, lowKey: '' };
 let tyreWatch = null;
 let tyreTargetWatch = null;
+// Tyres: often after a start until the wheels' sensors answer, then now and then (a slow leak).
+const TYRE_FAST_MS = 15000;
+const TYRE_SLOW_MS = 15 * 60000;
 
 function tyreLater(ms, fn) {
     tyre.timers.push(setTimeout(fn, ms));
@@ -444,6 +447,10 @@ function onTyrePressure(v) {
     const known = tyre.p.filter(function (x) { return x !== null; }).length;
     const lowKey = tyre.lows.join(',');
     // after a start: once the wheels' sensors have woken (they send only once moving)
+    if (known >= 3 || (tyre.wanted && Date.now() - tyre.wanted > 5 * 60000)) {
+        tyreWatch.setPoll(TYRE_SLOW_MS);           // the sensors answered (or never will this drive)
+        tyreTargetWatch.setPoll(TYRE_SLOW_MS * 2);
+    }
     if (tyre.wanted && known >= 3) {
         if (Date.now() - tyre.wanted < 5 * 60000) {
             log('opony: ' + tyre.p.map(function (x) { return x === null ? '--' : x.toFixed(1); }).join(' ') + ' bar' + (lowKey ? ' (za niskie: ' + lowKey + ')' : ''));
@@ -652,7 +659,10 @@ function driveStart() {
     }
     akuWanted = Date.now() + AKU_SETTLE_MS;
     tyre.wanted = Date.now();
-    if (batteryWatch) batteryWatch.wake();
+    tyreWatch.setPoll(TYRE_FAST_MS);
+    tyreTargetWatch.setPoll(TYRE_FAST_MS);
+    // the battery once the alternator has settled (it is read only now and then otherwise)
+    setTimeout(function () { if (batteryWatch) batteryWatch.wake(); }, AKU_SETTLE_MS + 500);
 }
 
 function onVolts(v) {
@@ -1044,8 +1054,8 @@ if (carReads) {
     fuelWatch.rate(15000);
     batteryWatch = battery.watch(onVolts, log);
     tankWatch = field.watch('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', onTank, log, 120000);
-    tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, 120000);
-    tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, 600000);
+    tyreWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', onTyrePressure, log, TYRE_SLOW_MS);
+    tyreTargetWatch = field.watch('de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure', onTyreTarget, log, TYRE_SLOW_MS * 2);
     engineWatch = field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 60000);
     dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
         pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,

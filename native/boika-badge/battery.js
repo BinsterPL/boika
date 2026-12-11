@@ -7,7 +7,7 @@
 // (0x40); 0.001 V, plausible 5-18 V. The list follows apps/redline/electrical.js
 // in cauliflowermossgrape/idrive7-apps (MIT, Copyright (c) 2026 cauliflowermossgrape).
 //
-// watch(onVolts, log) -> { stop(), wake() }: reads every 2 min and calls
+// watch(onVolts, log) -> { stop(), wake() }: reads once after each start (wake) and every 30 min, and calls
 // onVolts(volts | null).
 'use strict';
 
@@ -22,7 +22,7 @@ const CANDIDATES = [
     Object.assign({ ecu: 0x18, did: 'F442' }, VOLT),
     Object.assign({ ecu: 0x40, did: 'F442' }, VOLT)
 ];
-const POLL_MS = 120000;
+const POLL_MS = 30 * 60000;   // once after each start (wake()), then now and then
 const ECUS = [0x12, 0x18, 0x40];
 
 function watch(onVolts, log, opts) {
@@ -49,7 +49,8 @@ function watch(onVolts, log, opts) {
         wake: function () {
             if (!link) return;
             ECUS.forEach(function (e) { link.wake(e); });
-            if (timer) { clearTimeout(timer); timer = setTimeout(poll, 500); }
+            clearTimeout(timer);
+            timer = setTimeout(poll, 500);
         }
     };
 }
