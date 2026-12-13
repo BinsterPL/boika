@@ -173,6 +173,9 @@ class BadgeControl extends EventEmitter {
 
     /* The trip going on, or the last one. */
     tripText() {
+        if (this.status && this.status.full === false) {
+            return '';               // the light version reads none of it
+        }
         const t = this.connected() && this.status && this.status.trips;
         if (!t) {
             return '';
@@ -187,6 +190,9 @@ class BadgeControl extends EventEmitter {
     }
 
     totalsText() {
+        if (this.status && this.status.full === false) {
+            return '';               // the light version reads none of it
+        }
         const t = this.connected() && this.status && this.status.trips;
         if (!t || !t.totals) {
             return '';
@@ -197,6 +203,9 @@ class BadgeControl extends EventEmitter {
 
     /* "Eko: tydzień 65% · rekord 88%" */
     ecoText() {
+        if (this.status && this.status.full === false) {
+            return '';               // the light version reads none of it
+        }
         const t = this.connected() && this.status && this.status.trips;
         if (!t || !t.eco) {
             return '';
@@ -207,6 +216,9 @@ class BadgeControl extends EventEmitter {
 
     /* "Bak: ~11 l · do pełna ~31 l ≈ 219 zł" */
     tankText() {
+        if (this.status && this.status.full === false) {
+            return '';               // the light version reads none of it
+        }
         const s = this.connected() && this.status;
         const k = s && s.tank;
         if (!k) {
@@ -222,6 +234,9 @@ class BadgeControl extends EventEmitter {
 
     /* How the engine unit's fuel figure is corrected to the car's own (learned from the trip computer). */
     calText() {
+        if (this.status && this.status.full === false) {
+            return '';               // the light version reads none of it
+        }
         const c = this.connected() && this.status && this.status.consumption;
         if (!c || typeof c.k !== 'number') {
             return '';
@@ -234,6 +249,9 @@ class BadgeControl extends EventEmitter {
 
     /* "Opony: 2,3 · 2,3 · 2,4 · 2,4 bar (P przód za niskie)" - front left, front right, rear left, rear right. */
     tyresText() {
+        if (this.status && this.status.full === false) {
+            return '';               // the light version reads none of it
+        }
         const t = this.connected() && this.status && this.status.tyres;
         if (!t) {
             return '';

@@ -128,6 +128,10 @@ const CONS_MODES = ['trip1', 'trip2', 'off'];
 let consMode = CONS_MODES.indexOf(arg('consumption') || conf.consumption) >= 0 ? (arg('consumption') || conf.consumption) : 'trip1';
 // Everything read from the car beyond the oil temperature; switched in the app (takes a restart).
 const carReads = conf.carReads !== false;
+// Light by default: the badge (with the oil's warm-up), DPF and the trip computer's
+// average; no live figure, trips, battery, tank or tyres. "full": true in the config
+// brings those back.
+const FULL = conf.full === true;
 let dpfEnabled = arg('dpf') !== undefined ? arg('dpf') !== 'off' : conf.dpf !== false;
 
 function unpack(part) {
@@ -223,7 +227,7 @@ const tyreLayer = cr.image({
 
 const consLive = consPart(0, consView.split);
 const consAvg = consPart(consView.split, consView.height - consView.split);
-const consLayers = [consLive, consAvg];
+const consLayers = FULL ? [consLive, consAvg] : [consAvg];
 
 // Where cluster-render has text layers (0.8.11 and later: its hello says text 1),
 // the live figure is one: its font goes once, then each change is its string
@@ -236,7 +240,7 @@ const consText = { fill: 0, shadow: 0, timer: null, shown: null, str: null, tone
 const WHITE_RGBA = [0.95, 0.96, 0.97, 1];
 
 function consTextSetup() {
-    if (consText.fill || !cr.texts || typeof cr.text !== 'function' || typeof cr.font !== 'function') return;
+    if (!FULL || consText.fill || !cr.texts || typeof cr.text !== 'function' || typeof cr.font !== 'function') return;
     const font = function (f) {
         return cr.font({ target: 'panel', w: f.w, h: f.h, pixels: f.px, line: f.line, glyphs: f.glyphs });
     };
@@ -524,9 +528,9 @@ function consUpdate() {
     const v = consValue();
     const panelUp = consMode !== 'off' && (shown || warmVisible);
     if (fuelWatch) fuelWatch.rate(panelUp ? consReadMs : 15000);
-    const want = panelUp && (v !== null || cons.now !== null);
+    const want = panelUp && (v !== null || (FULL && cons.now !== null));
     if (want) {
-        consDrawLive(false);
+        if (FULL) consDrawLive(false);
         const avgKey = String(v);
         if (avgKey !== cons.avgKey) {
             cons.avgKey = avgKey;
@@ -551,7 +555,7 @@ function consUpdate() {
             consLayers.forEach(function (l) { cr.set(l, { visible: false }); });
         });
     }
-    if (tripWatch) tripWatch.setPoll(want ? 10000 : clients.length ? 15000 : 60000);
+    if (tripWatch) tripWatch.setPoll(!FULL ? 60000 : want ? 10000 : clients.length ? 15000 : 60000);
 }
 
 /* Text mode: the unit as an image (only when it changes), the figure eased
@@ -901,7 +905,7 @@ function status() {
         consumption: {
             text: consText.fill ? (consText.state || 'ok') : (cr.texts ? 'odmowa' : 'brak (stary cluster-render)'),
             avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
-        carReads: carReads,
+        carReads: carReads, full: FULL,
         battery: volts === null ? null : Math.round(volts * 100) / 100,
         trips: {
             price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),
@@ -1048,7 +1052,18 @@ temps = engine.watch(onTemps, log);
 // "Odczyty z auta: wył." (carReads false): only the badge and the oil's warm-up; nothing
 // else asked of the car, no consumption panel - to tell whether the reads make audio stutter.
 const IDLE = { stop: function () {}, setPoll: function () {}, rate: function () {}, wake: function () {} };
-if (carReads) {
+if (carReads && !FULL) {
+    // light: the average once a minute, sent to the cluster only when it changes, and DPF
+    log('wersja lekka: napis, DPF i srednie spalanie');
+    tripWatch = trip.watch(onAvg, log);
+    tripWatch.setPoll(60000);
+    fuelWatch = batteryWatch = tankWatch = tyreWatch = tyreTargetWatch = engineWatch = IDLE;
+    dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
+        pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
+        hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,
+        holdMs: num('dpf-hold', 'dpfHoldMs', -1) >= 0 ? num('dpf-hold', 'dpfHoldMs', -1) : undefined
+    });
+} else if (carReads) {
     tripWatch = trip.watch(onAvg, log);
     fuelWatch = fuel.watch(onLive, log);
     fuelWatch.rate(15000);
