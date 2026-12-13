@@ -8,11 +8,12 @@ Rysowany przez [cluster-render](https://github.com/robertnisipeanu/idrive-apps).
 
 ## Wersja lekka (domyślna od 2.7.0)
 
-Domyślnie BOIKA robi tylko to: **napis** (z paskiem rozgrzewania oleju), **wskaźnik DPF** i **średnie
-spalanie** z komputera pokładowego, czytane raz na minutę i wysyłane na zegary tylko przy zmianie,
-jako zwykły obrazek. Bez dużej liczby spalania chwilowego (i bez tekstu rysowanego przez zegary),
-bez kosztów tras, eko, akumulatora, baku i opon, żeby jak najmniej obciążać jednostkę (muzyka
-CarPlay się zacinała). Pełną wersję przywraca `"full": true` w `/var/opt/boika-badge.json`.
+Domyślnie BOIKA robi tylko to: **napis** (z paskiem rozgrzewania oleju), **wskaźnik DPF**,
+**spalanie chwilowe** i **średnie spalanie**, bez kosztów tras, eko, akumulatora, baku i opon, żeby jak
+najmniej obciążać jednostkę (muzyka CarPlay się zacinała). Spalanie chwilowe jest czytane tylko
+wtedy, gdy okno spalania jest na zegarach; przycisk „Spalanie chwilowe” w kafelku wybiera:
+**obrazek** (domyślnie, wysyłany najwyżej co 2 s i tylko przy zmianie, jak w 1.9.0), **tekst**
+(rysowany przez zegary, płynniej) albo **wył.**. Średnia jest czytana raz na minutę. Pełną wersję przywraca `"full": true` w `/var/opt/boika-badge.json`.
 
 ## Instalacja z MGU Store
 

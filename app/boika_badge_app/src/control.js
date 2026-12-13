@@ -153,6 +153,13 @@ class BadgeControl extends EventEmitter {
         this._send({ cmd: 'consumption', value: next });
     }
 
+    /* The live figure: image -> text -> off -> image (the service restarts for it). */
+    nextLive() {
+        const order = ['image', 'text', 'off'];
+        const cur = (this.status && this.status.live) || 'image';
+        this._send({ cmd: 'live', value: order[(order.indexOf(cur) + 1) % order.length] });
+    }
+
     /* Everything read from the car beyond the oil on or off (the service restarts for it). */
     toggleCarReads() {
         const on = !(this.status && this.status.carReads === false);

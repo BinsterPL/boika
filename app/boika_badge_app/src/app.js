@@ -50,6 +50,8 @@ const BUTTONS = [
         label: (s) => `Wskaźnik DPF: ${s && s.dpf && s.dpf.on === false ? 'wył.' : 'wł.'}` },
     { name: 'bkCons', mode: null, cons: true,
         label: (s) => `Średnie spalanie: ${CONS_LABELS[(s && s.consumption && s.consumption.mode) || 'trip1']}` },
+    { name: 'bkLive', mode: null, live: true,
+        label: (s) => `Spalanie chwilowe: ${LIVE_LABELS[(s && s.live) || 'image']}` },
     { name: 'bkReads', mode: null, reads: true,
         label: (s) => `Odczyty z auta: ${s && s.carReads === false ? 'wył. (tylko napis)' : 'wł.'}` },
     { name: 'bkConsRate', mode: null, consRate: true,
@@ -60,6 +62,7 @@ const BUTTONS = [
 ];
 const priceText = (s) => (s && s.trips ? s.trips.price : 7.07).toFixed(2).replace('.', ',');
 const CONS_LABELS = { trip1: 'trasa 1', trip2: 'trasa 2', off: 'wył.' };
+const LIVE_LABELS = { image: 'obrazek', text: 'tekst (płynniej)', off: 'wył.' };
 const RATE_LABELS = { 2000: '2 s', 1000: '1 s', 500: '0,5 s' };
 const PRESS_DEDUPE_MS = 400;
 
@@ -154,6 +157,8 @@ class BoikaBadgeApp extends OnlineApp {
                 this._control.toggleDpf();
             } else if (b.cons) {
                 this._control.nextConsumption();
+            } else if (b.live) {
+                this._control.nextLive();
             } else if (b.reads) {
                 this._control.toggleCarReads();
             } else if (b.consRate) {
