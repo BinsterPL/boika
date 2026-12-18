@@ -180,16 +180,14 @@ class BadgeControl extends EventEmitter {
 
     /* The trip going on, or the last one. */
     tripText() {
-        if (this.status && this.status.full === false) {
-            return '';               // the light version reads none of it
-        }
         const t = this.connected() && this.status && this.status.trips;
         if (!t) {
             return '';
         }
         const line = (r) => `${dec(r.km, 1)} km · ${dec(r.l, 2)} l · ${dec(r.cost, 2)} zł` +
             (r.km > 0.5 ? ` (${dec(r.l / r.km * 100, 1)} l/100)` : '');
-        const eco = (e) => (typeof e === 'number' ? ` · eko ${e}%` : '');
+        const light = this.status && this.status.full === false;
+        const eco = (e) => (!light && typeof e === 'number' ? ` · eko ${e}%` : '');
         if (t.current && t.current.km >= 0.3) {
             return `Ta trasa: ${line(t.current)}${eco(t.currentEco)}`;
         }
@@ -197,9 +195,6 @@ class BadgeControl extends EventEmitter {
     }
 
     totalsText() {
-        if (this.status && this.status.full === false) {
-            return '';               // the light version reads none of it
-        }
         const t = this.connected() && this.status && this.status.trips;
         if (!t || !t.totals) {
             return '';

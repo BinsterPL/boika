@@ -136,6 +136,12 @@ function create(log, onClosed) {
         },
         /* The head unit slept or the car was off a long time. */
         newDrive: function () { close('nowa jazda'); },
+        /* The engine was switched off: the trip ends now; returns it (null: none or too short). */
+        end: function (why) {
+            const before = st.last;
+            close(why);
+            return st.last !== before ? st.last : null;
+        },
         flush: function () { save(true); },
         price: function () { return st.price; },
         setPrice: function (p) {

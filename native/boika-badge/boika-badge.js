@@ -136,6 +136,10 @@ const FULL = conf.full === true;
 // 1.9.0), 'text' (cluster text layers: smoother, but new to this car) or 'off'. Set in the app.
 const LIVE_MODES = ['image', 'text', 'off'];
 const LIVE = LIVE_MODES.indexOf(conf.live) >= 0 ? conf.live : 'image';
+// Trip costs (on by default, also in the light version): the fuel rate in the background and
+// the engine's state, so a trip ends when the engine is switched off.
+const TRIPS = FULL || conf.trips !== false;
+const TRIP_NOTE_MS = 10000;
 let dpfEnabled = arg('dpf') !== undefined ? arg('dpf') !== 'off' : conf.dpf !== false;
 
 function unpack(part) {
@@ -532,7 +536,7 @@ function consUpdate() {
     const v = consValue();
     const panelUp = consMode !== 'off' && (shown || warmVisible);
     // light: the fuel rate only while the panel shows; full: also in the background for trips
-    if (fuelWatch) fuelWatch.rate(panelUp && LIVE !== 'off' ? consReadMs : FULL ? 15000 : 0);
+    if (fuelWatch) fuelWatch.rate(panelUp && LIVE !== 'off' ? consReadMs : TRIPS ? 15000 : 0);
     const want = panelUp && (v !== null || (LIVE !== 'off' && cons.now !== null));
     if (want) {
         if (LIVE !== 'off') consDrawLive(false);
@@ -635,7 +639,7 @@ function onLive(l) {
     cons.now = now;
     cons.standing = l.standing;
     consUpdate();
-    if (!FULL) return;                       // light: no trips, no notes at a start
+    if (!TRIPS) return;                      // no trips: nothing more to do with a reading
     const had = !!trips.current();
     trips.feed(lph, l.kmh, engineRunning, l.t, consView.tone({ now: now, standing: l.standing, avg: consValue() }) === 'green');
     if (!had && trips.current()) driveStart();
@@ -659,14 +663,24 @@ let engineWatch = null;
 const trips = tripsLib.create(log, function () { broadcast(); });
 
 /* A trip began (the engine runs, or fuel or speed shows it): what the last one cost, then the battery. */
-function driveStart() {
+function tripLine(t) {
+    return (t.km < 10 ? dec(t.km, 1) : String(Math.round(t.km))) + ' KM · ' + dec(t.cost, 2) + ' ZŁ';
+}
+
+/* The last trip's cost under the badge: at the ignition, at a start; not twice within a minute. */
+let lastTripNoteAt = 0;
+function showLastTrip() {
     const t = trips.last();
-    if (t && t.end !== lastTripShown && Date.now() - t.end < 7 * 86400000) {
-        lastTripShown = t.end;
-        note({ text: (t.km < 10 ? dec(t.km, 1) : String(Math.round(t.km))) + ' KM · ' + dec(t.cost, 2) + ' ZŁ' });
-        const e = trips.eco(t);
-        if (e !== null) note({ eko: e });
-    }
+    if (!t || Date.now() - lastTripNoteAt < 60000 || Date.now() - t.end > 7 * 86400000) return;
+    lastTripNoteAt = Date.now();
+    note({ text: tripLine(t), ms: TRIP_NOTE_MS });
+}
+
+function driveStart() {
+    showLastTrip();
+    if (!FULL) return;                       // light: no eco, battery or tyres at a start
+    const e = trips.eco(trips.last());
+    if (e !== null && Date.now() - lastTripNoteAt < 5000) note({ eko: e });
     akuWanted = Date.now() + AKU_SETTLE_MS;
     tyre.wanted = Date.now();
     tyreWatch.setPoll(TYRE_FAST_MS);
@@ -696,6 +710,16 @@ function onEngineStatus(s) {
     if (engineRunning && was === false) {
         if (fuelWatch) fuelWatch.wake();
         if (batteryWatch) batteryWatch.wake();
+        if (TRIPS) showLastTrip();
+    }
+    // switched off (no auto start-stop on this car): the trip ends now and its cost shows at once
+    if (TRIPS && engineRunning === false && was === true && trips.current()) {
+        const t = trips.end('silnik zgaszony');
+        if (t) {
+            lastTripNoteAt = Date.now();
+            note({ text: tripLine(t), ms: TRIP_NOTE_MS });
+        }
+        broadcast();
     }
 }
 
@@ -846,6 +870,7 @@ function newDrive(why) {
     if (mode === 'start') show(startSeconds);
     if (dpfWatch) dpfWatch.wake();
     trips.newDrive();
+    if (TRIPS) showLastTrip();
     if (fuelWatch) fuelWatch.wake();
     if (batteryWatch) batteryWatch.wake();
     broadcast();
@@ -911,7 +936,7 @@ function status() {
         consumption: {
             text: consText.fill ? (consText.state || 'ok') : (cr.texts ? 'odmowa' : 'brak (stary cluster-render)'),
             avg: consValue(), avgFrom: avgFrom, readMs: consReadMs, mode: consMode, trip1: cons.trip1, trip2: cons.trip2, unit: cons.unit, now: cons.now, standing: cons.standing, shown: cons.visible },
-        carReads: carReads, full: FULL, live: LIVE,
+        carReads: carReads, full: FULL, live: LIVE, tripsOn: TRIPS,
         battery: volts === null ? null : Math.round(volts * 100) / 100,
         trips: {
             price: trips.price(), current: trips.current(), last: trips.last(), totals: trips.totals(),
@@ -1066,16 +1091,19 @@ temps = engine.watch(onTemps, log);
 const IDLE = { stop: function () {}, setPoll: function () {}, rate: function () {}, wake: function () {} };
 if (carReads && !FULL) {
     // light: the average once a minute, sent to the cluster only when it changes, and DPF
-    log('wersja lekka: napis, DPF i srednie spalanie');
+    log('wersja lekka: napis, olej, DPF, spalanie' + (TRIPS ? ', koszt tras' : ''));
     tripWatch = trip.watch(onAvg, log);
     tripWatch.setPoll(60000);
-    batteryWatch = tankWatch = tyreWatch = tyreTargetWatch = engineWatch = IDLE;
-    if (LIVE !== 'off') {
-        log('spalanie chwilowe: ' + (LIVE === 'text' ? 'tekst' : 'obrazek'));
-        fuelWatch = fuel.watch(onLive, log);      // read only while the panel shows (consUpdate)
+    batteryWatch = tankWatch = tyreWatch = tyreTargetWatch = IDLE;
+    if (LIVE !== 'off' || TRIPS) {
+        log('spalanie chwilowe: ' + (LIVE === 'off' ? 'wyl' : LIVE === 'text' ? 'tekst' : 'obrazek') + (TRIPS ? ', koszt tras' : ''));
+        fuelWatch = fuel.watch(onLive, log);      // fast while the panel shows, every 15 s for trips
+        fuelWatch.rate(TRIPS ? 15000 : 0);
     } else {
         fuelWatch = IDLE;
     }
+    // the engine's state, so a trip ends (and shows its cost) when the engine is switched off
+    engineWatch = TRIPS ? field.watch('de.bmw.infotainment.vehicle.CDS', 'statusEngineStatus', onEngineStatus, log, 5000) : IDLE;
     dpfWatch = dpf.watch(onDpfState, onDpfEvent, log, {
         pollMs: num('dpf-poll', 'dpfPollMs', 0) || undefined,
         hotMs: num('dpf-hot-poll', 'dpfHotPollMs', 0) || undefined,

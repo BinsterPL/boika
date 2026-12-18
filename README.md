@@ -9,8 +9,12 @@ Rysowany przez [cluster-render](https://github.com/robertnisipeanu/idrive-apps).
 ## Wersja lekka (domyślna od 2.7.0)
 
 Domyślnie BOIKA robi tylko to: **napis** (z paskiem rozgrzewania oleju), **wskaźnik DPF**,
-**spalanie chwilowe** i **średnie spalanie**, bez kosztów tras, eko, akumulatora, baku i opon, żeby jak
-najmniej obciążać jednostkę (muzyka CarPlay się zacinała). Spalanie chwilowe jest czytane tylko
+**spalanie chwilowe**, **średnie spalanie** i **koszt trasy**, bez eko, akumulatora, baku i opon, żeby
+jak najmniej obciążać jednostkę (muzyka CarPlay się zacinała).
+
+Koszt trasy: trasa kończy się w chwili zgaszenia silnika i od razu pod napisem przez 10 s widać,
+ile wyniosła (np. „14 KM · 7,80 ZŁ”). Przy ponownym włączeniu zapłonu albo odpaleniu silnika
+pokazuje się znowu koszt poprzedniej trasy. W kafelku: ostatnia trasa i sumy dnia, 7 i 30 dni. Spalanie chwilowe jest czytane tylko
 wtedy, gdy okno spalania jest na zegarach; przycisk „Spalanie chwilowe” w kafelku wybiera:
 **obrazek** (domyślnie, wysyłany najwyżej co 2 s i tylko przy zmianie, jak w 1.9.0), **tekst**
 (rysowany przez zegary, płynniej) albo **wył.**. Średnia jest czytana raz na minutę. Pełną wersję przywraca `"full": true` w `/var/opt/boika-badge.json`.
