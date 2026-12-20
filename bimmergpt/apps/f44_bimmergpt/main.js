@@ -149,6 +149,7 @@ mgu.run({async start(ctx) {
  bind('BTN_WHEEL',()=>{mode=5;note='';arm=0;});
  bind('BTN_SCAN',scan);
  bind('BTN_NEXT',()=>{
+  if(mode===9){showCapabilities();return;}
   if(mode===8&&parts.length>1){part=(part+1)%parts.length;loadPart();}
   if(mode===7)pop.next();
   if(mode===6)comfort.next();
@@ -171,14 +172,26 @@ mgu.run({async start(ctx) {
   if(index===2)return showQR();
   if(index===3){mode=0;return;}
   if(index===6){mode=7;return;}
-  if(index===5){showCapabilities();return;}
+  if(index===5){mode=9;return;}
   mode=1;step=0;
  });
  ctx.loop('MAIN',2,()=>{
   const t=ctx.theme(), c=ctx.canvas(1600,520).clear(t.bg);
-  G.frame(c,t,['BimmerGPT Lab     /     0.2.3'],0,[]);
+  G.frame(c,t,['BimmerGPT Lab     /     0.2.4'],0,[]);
   function label(msg,y,size,dim,x){c.text(msg,x||66,y,size,dim?t.dim:t.text,{font:dim?'label':'bold'});}
-  if(mode===8){
+  if(mode===9){
+   let info='Osobny dodatek w MGU Store. Brak statusu.';
+   try{
+    const data=JSON.parse(require('fs').readFileSync('/run/bimmer-voice-pl/status.json','utf8'));
+    if(Math.abs(Date.now()-data.time)<25000)info=String(data.message).slice(0,55);
+   }catch(e){}
+   label('BIMMER VOICE PL    /    NA POSTOJU',105,25,true);
+   label(info,178,36,false);
+   label('Krotko nacisnij mikrofon. Po sygnale powiedz',244,27,true);
+   label('Zimno mi   /   Goraco mi   /   Ustaw 21 stopni u pasazera',307,31,false);
+   label('Ciszej   /   Glosniej   /   Jeszcze troche   /   Cofnij',364,30,false);
+   label('Dalej - katalog MGU       Wybierz - powrot',452,25,true);
+  }else if(mode===8){
    if(code)report.draw(c,code);
    const x=code?515:66;
    label('GLOS I TEMPERATURA   /   F44',119,28,true,x);

@@ -36,8 +36,8 @@
       "id": "f44_bimmergpt",
       "kind": "app",
       "title": "BimmerGPT Lab",
-      "description": "Głos i temperatura: lokalny odczyt nazw funkcji MGU bez SSH. HiFi i raporty QR.",
-      "version": "0.2.3",
+      "description": "Stan opcjonalnego Bimmer Voice PL, komendy głosowe, HiFi i raporty QR.",
+      "version": "0.2.4",
       "path": "bimmergpt/apps/f44_bimmergpt",
       "manifest": "app.json",
       "mguHmi": [
@@ -54,6 +54,23 @@
           "bimmergpt/kit"
         ]
       }
+    },
+    {
+      "id": "bimmer-voice-pl",
+      "kind": "tool",
+      "title": "Bimmer Voice PL",
+      "version": "0.1.0",
+      "description": "Eksperymentalna usługa root. Krótkie naciśnięcie mikrofonu, polskie komendy temperatury i głośności. Wymaga pobrania modelu.",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "requires": {
+        "mgu-deploy": "0.7.11",
+        "mgu-python": "1.0.2",
+        "mgu-uplink": "1.1.1"
+      },
+      "path": "voice-pl"
     }
   ]
 }

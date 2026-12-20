@@ -1,8 +1,8 @@
 {
   "id": "f44_bimmergpt",
   "title": "BimmerGPT Lab",
-  "description": "Głos i temperatura: lokalny odczyt nazw funkcji MGU bez SSH. HiFi i raporty QR.",
-  "version": "0.2.3",
+  "description": "Stan opcjonalnego Bimmer Voice PL, komendy głosowe, HiFi i raporty QR.",
+  "version": "0.2.4",
   "vendor": "F44 Lab",
   "loggingId": "BG44",
   "iconGlyph": "BG",
