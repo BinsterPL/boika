@@ -1,31 +1,48 @@
-# BimmerGPT Lab 0.1.0 • F44 iDrive 7
+# BimmerGPT Lab 0.2.0 • BMW F44 z iDrive 7
 
-Eksperymentalna aplikacja na postój. Testy wykonano na komputerze. Nie sprawdzono instalacji w samochodzie z 03/2021.30. Aplikacja nie używa mikrofonu, Carly ani sieci. Nie steruje głosem i nie zmienia ustawień audio. W tej wersji przekazujesz wyniki do ChatGPT ręcznie.
+Eksperymentalna wersja na postój. Sprawdzona na komputerze i w emulatorze. Zgodność z F44 218d z wersją 03/2021.30 wymaga próby w samochodzie. Zwykły skan wykonuje wyłącznie odczyt. Funkcja testu basu może zmienić jeden parametr po ręcznej kalibracji i dwukrotnym potwierdzeniu.
 
-## Instalacja z GitHuba
+## Instalacja w samochodzie
 
-W MGU Store wybierz źródło BinsterPL/boika i gałąź mgu-store. Odśwież listę i wybierz BimmerGPT Lab. Ta aplikacja działa niezależnie od BOIKA badge. Jeśli Store zgłosi niezgodność, zachowaj komunikat i przerwij instalację. Aplikację można usunąć przez Uninstall.
+W MGU Store wybierz BinsterPL/boika, gałąź mgu-store. Odśwież źródło i zainstaluj lub zaktualizuj BimmerGPT Lab. Jeżeli Store zgłosi niezgodność, zapisz komunikat i przerwij próbę. Usunięcie aplikacji przez Uninstall nie cofa zmian basu. BOIKA badge i adapter Carly nie są wymagane.
 
-## Próba HiFi
+## Obsługa
 
-Wybierz Skan HiFi, poczekaj na odczyt, zrób zdjęcie. Dalej pokazuje następne strony. Pierwsza liczba to identyfikator wyjścia, kolejna to typ parametru. Nazw parametrów nie przypisano z góry. Aplikacja pyta o maksymalnie osiem wyjść. Znak zapytania oznacza brak jednej z wartości. Błąd odczytu nie jest kodem usterki.
+- Menu przywraca listę. Dalej przesuwa zaznaczenie. Wybierz uruchamia funkcję. Skan HiFi działa też bezpośrednio.
+- Skan odczytuje maksymalnie osiem wyjść i porównuje je z ostatnim odczytem. Pierwsza liczba to wyjście, druga to typ parametru. Znak zapytania oznacza brak jednej z wartości. Błąd odczytu nie jest kodem usterki. Ostatnie wartości zapisują się w danych aplikacji w audio-last.json. Przy starcie uwzględniane są odczyty z ostatnich 30 minut.
+- Po skanie naciśnij Wybierz, aby wyświetlić tekstowy QR. Zawiera opis objawu, do 12 parametrów i skrót pierwszej strony zmian. Odczytaj tekst czytnikiem QR i wklej do ChatGPT albo do pola pytania w Audio Lab. Możesz też przesłać zdjęcie ekranu. Sam skan niczego nie wysyła.
+- Test rolki pokazuje trzy ostatnie zdarzenia. Dalej zeruje licznik. Sterowanie fabryczne pozostaje aktywne. Moduł nie przejmuje mikrofonu. Rozmowa przez CarPlay jest oddzielną funkcją aplikacji ChatGPT na iPhonie. Nie ma połączenia z przyciskami zapisu w tej aplikacji.
+- Poradnik prowadzi przez sześć kroków odsłuchu.
 
-Zanotuj poziom basu. W fabrycznym menu BMW zmniejsz go o jeden stopień, pozostawiając to samo źródło. Wróć i powtórz skan. Zrób zdjęcie zmian. Przywróć bas i powtórz test. Powtarzalna zmiana w obie strony pomaga zidentyfikować regulator. Po wyjściu ostatni niepusty odczyt zostaje w pliku audio-last.json w katalogu danych aplikacji. Przy ponownym uruchomieniu jest używany do porównania przez 30 minut od zapisu. Następny udany odczyt go zastępuje.
+## Test basu
 
-Rolka pokazuje trzy ostatnie zdarzenia prawej rolki i przycisku menu, jeśli MGU je zgłasza. Ponowne wybranie Rolka na tym ekranie zeruje licznik. Sterowanie fabryczne pozostaje aktywne. Poradnik i Dalej prowadzą przez odsłuch.
+Na postoju zaciągnij hamulec postojowy, ścisz muzykę i zapisz pozycję basu w fabrycznym menu. Używaj tego samego źródła. Nie zmieniaj innych parametrów.
 
-## AudioLab.html
+1. W menu wybierz kalibrację. Naciśnij Wybierz, aby pobrać punkt wyjścia.
+2. W ustawieniach BMW zmniejsz tylko bas o jeden stopień. Wróć do kalibracji i naciśnij Wybierz.
+3. Przywróć poprzedni bas w BMW, wróć i naciśnij Wybierz.
+4. Wymagany jest pełny odczyt, jedna zmiana 1/2 o minus jeden w zakresie od -12 do 12 i powrót wszystkich wartości. Identyfikator pochodzi z innej konfiguracji audio. Sekwencja daje wskazówkę, nie dowodzi znaczenia parametru. Jeśli zmieniono coś innego, przerwij.
+5. Przygotuj obniżenie przyciskiem Wybierz i potwierdź drugim naciśnięciem w ciągu 10 s. Aplikacja ponownie sprawdza wartości, wymaga odczytu zerowej prędkości, wysyła zmianę i odczytuje wynik. Nie wykonuje automatycznych ponowień.
+6. Sprawdź poziom w fabrycznym menu. Po odsłuchu użyj dwukrotnie Wybierz na ekranie przywracania. Dalej anuluje sesję bez cofania zmiany. Po błędzie, restarcie, przerwaniu lub przekroczeniu 10 minut sprawdź i przywróć bas ręcznie. Odczyty z pierwszych dwóch kroków są wznawiane przez maksymalnie 10 minut. Po ponownym uruchomieniu aplikacji uprawnienie do zmiany i potwierdzenie nie są zachowywane.
 
-Otwórz na komputerze w aktualnej przeglądarce. Nagraj na postoju ten sam fragment przy niskiej głośności w dwóch ustawieniach, najlepiej drugim telefonem. Wczytaj A i B, do 90 sekund i 30 MB każdy. Analiza obejmuje pierwszych 30 sekund i dwa kanały. Detektor porównuje skoki próbek w oknach 10 ms z sąsiednimi oknami. Znaczniki mogą wskazać również perkusję i zakłócenia mikrofonu. Wybierz czas, aby odsłuchać. Skopiuj raport do czatu i dołącz zdjęcia odczytów. Sam raport nie zawiera dźwięku.
+## Audio Lab na komputerze
 
-## Projekt dla GitHuba
+Otwórz AudioLab.html w nowoczesnej przeglądarce. Wczytaj dwa nagrania tego samego fragmentu albo użyj przycisku nagrywania, jeżeli przeglądarka udostępnia mikrofon. Do nagrywania zalecany jest serwer lokalny opisany poniżej. A i B powinny pochodzić z tej samej pozycji i głośności. Limit pliku wynosi 90 s i 30 MB. Analiza obejmuje pierwszych 30 s i maksymalnie dwa kanały. Detektor porównuje skoki próbek w oknach 10 ms z sąsiednimi oknami. Impuls może pochodzić z perkusji, nagrania lub przesterowania mikrofonu. Odsłuchaj zaznaczone momenty. Dźwięki testowe grają przez wyjście komputera. Lewy lub prawy kanał może obejmować kilka głośników samochodu.
 
-Uruchom poniższe polecenia w katalogu bimmergpt.
+### Opcjonalny czat z dyktowaniem
 
-Testy wymagają Node.js 18+ i Pythona 3.10+.
+Wymaga Node.js 20+ i płatnego dostępu do OpenAI API. Na komputerze ustaw OPENAI_API_KEY w lokalnym środowisku procesu. Nie umieszczaj klucza w repozytorium, w pliku HTML ani w samochodzie. Uruchom w katalogu bimmergpt polecenie `node assistant.js` i otwórz http://127.0.0.1:8787 na tym samym komputerze. Bez klucza działa analiza i kopiowanie raportu. Zamknięcie serwera przez Ctrl+C kończy dostęp.
+
+Wybierz Dyktuj lub wpisz pytanie, sprawdź tekst i kliknij Zapytaj. Do OpenAI trafia tekst raportu, pytanie i ostatnia część rozmowy. Nagrania testowe pozostają lokalne. Obsługa dyktowania i odczytu zależy od przeglądarki i może korzystać z usług dostawcy przeglądarki. Wyczyść rozmowę usuwa lokalną historię pytań. Asystent nie może wysłać polecenia do samochodu.
+
+## Testy i kompilacja
+
+W katalogu bimmergpt uruchom:
 
     node test.js
     python3 kit/tools/build.py f44_bimmergpt
-    node kit/tools/preview.js dist/f44_bimmergpt preview render BTN_AUDIO render
+    node kit/tools/preview.js dist/f44_bimmergpt preview render
 
-Dołączone elementy kit pochodzą z https://github.com/cauliflowermossgrape/idrive7-apps (7f21a0d8f4f043e51d8e904e40362481eff48cce, MIT, patrz LICENSE). Zmieniony build.py oznacza pakiet jako ID7 i pomija SDK BMW. MGU Store uzupełnia SDK z jednostki podczas instalacji tgz. Nie używaj surowego katalogu dist do ręcznej instalacji. Format sklepu opisano w https://github.com/robertnisipeanu/mgu-store/blob/main/docs/PUBLISHING.md. Odczyty audio opracowano na podstawie interfejsu używanego w https://github.com/timokhin/id7-eq-config. Ten projekt nie jest produktem BMW ani OpenAI.
+Testy korzystają z zastępczego interfejsu MGU oraz atrap odpowiedzi API. Nie wymagają klucza.
+
+Kit pochodzi z https://github.com/cauliflowermossgrape/idrive7-apps (7f21a0d8f4f043e51d8e904e40362481eff48cce, MIT, patrz LICENSE). Zmieniony build.py oznacza pakiet jako ID7 i pomija SDK BMW. MGU Store uzupełnia SDK z jednostki. Format sklepu opisano w https://github.com/robertnisipeanu/mgu-store/blob/main/docs/PUBLISHING.md. Interfejs audio opisuje https://github.com/timokhin/id7-eq-config. Projekt niezależny od BMW i OpenAI.

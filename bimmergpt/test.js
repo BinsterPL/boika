@@ -1,19 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const dir='apps/f44_bimmergpt/', app=JSON.parse(fs.readFileSync(dir+'app.json'));
-for(const connected of [false,true]){
- let cb={}, input,draw,rows=[];
- const cv={clear(){return this},text(v){rows.push(v)}};
- const ctx={canvas:()=>cv,theme:()=>({}),ui:{onClick:(k,f)=>cb[k]=f,image(){}},loop:(s,n,f)=>draw=f};
- if(connected)ctx.wheel={onInput:f=>input=f};
- let ready;
- vm.runInNewContext(fs.readFileSync(dir+'main.js','utf8'),{require:k=>k==='./scan'?require('./'+dir+'scan'):k==='./kit/mgu'?{run:o=>ready=o.start(ctx)}:{frame(){}}});
- function has(t){rows=[];draw();assert(rows.join(' ').includes(t),rows.join(' '))}
- app.screens[0].buttons.forEach(b=>assert(cb[b[0]]));
- has(connected?'Brak zdarzen':'Brak interfejsu');
- if(input){input({steps:-2});has('OBROT -2');input({press:true});has('KLIK');cb.BTN_WHEEL();has('Brak zdarzen')}
- cb.BTN_AUDIO();for(let i=1;i<=6;i++){has(i+' / 6');cb.BTN_NEXT()}has('1 / 6');cb.BTN_WHEEL();has('mikrofonu');
-}
-console.log('OK: wheel present/absent, callbacks, reset, guide');
 const probe=require('./'+dir+'scan');
 (async()=>{
  const bus={proxy:async()=>1,call:async(p,m,a)=>{
@@ -40,3 +26,57 @@ for(const rate of [44100,48000]){
  assert.equal(detect(buf).hits.length,0);
 }
 console.log('OK: silence, impulse at 0.5s, 440Hz, 44.1/48kHz');
+const bass=require('./'+dir+'bass');
+const snapshot=x=>({values:{'1/2':x,'1/3':2},failed:0,skipped:0});
+const a=snapshot(4),b=snapshot(3);
+const cal=bass.calibrate(a,b,a);
+assert(cal);
+for(const invalid of [a,snapshot(2),{...b,failed:1},{...b,skipped:1},{...b,values:{'1/2':3,'1/3':1}}])assert(!bass.calibrate(a,invalid,a));
+const report=require('./'+dir+'report'),qr=require('./kit/runtime/qr');
+assert(report.make(qr,a,'test').size>20);
+async function run(){
+ let speed=0,state=4,writes=[],fail=false;
+ const bus={proxy:async()=>({getValue:async()=>({speedVehicleCentreOfGravity:speed})}),call:async(p,m,args)=>{
+  if(m==='getListMainSinks')return {amError:0,listMainSinks:[{sinkID:1}]};
+  if(m==='getListMainSinkSoundProperties')return {amError:0,listSoundProperties:[{type:2,value:state},{type:3,value:2}]};
+  assert.equal(m,'setMainSinkSoundProperty');assert.equal(args.sinkID,1);assert.equal(args.soundProperty.type,2);
+  writes.push(args.soundProperty.value);if(!fail)state=args.soundProperty.value;return {amError:0};
+ }};
+ const read=()=>probe.scan(bus);
+ for(speed of [undefined,65535,1,100])await assert.rejects(bass.apply(bus,read,cal,false));
+ speed=0;state=5;await assert.rejects(bass.apply(bus,read,cal,false));assert.equal(writes.length,0);
+ state=4;
+ let cb={},input,draw,rows=[],clock=10000;
+ const cv={clear(){return this},text(v){rows.push(v)},fillRect(){}};
+ const ctx={signals:bus,log:{warn:()=>{}},canvas:()=>cv,theme:()=>({}),ui:{onClick:(k,f)=>cb[k]=f,image(){}},loop:(s,n,f)=>draw=f,wheel:{onInput:f=>input=f}};
+ let ready;
+ vm.runInNewContext(fs.readFileSync(dir+'main.js','utf8'),{Date:{now:()=>clock},setTimeout,clearTimeout,require:k=>k==='./kit/mgu'?{run:o=>ready=o.start(ctx)}:k==='./kit/gauges'?{frame(){}}:k==='./kit/qr'?qr:require('./'+dir+k.slice(2))});
+ await ready;
+ const click=async(...steps)=>{for(const key of steps){clock+=500;await cb['BTN_'+key]();}};
+ const has=s=>{rows=[];draw();assert(rows.join(' ').includes(s),rows.join(' '))};
+ app.screens[0].buttons.forEach(b=>assert(cb[b[0]]));
+ await click('SCAN');has('1/2');await click('AUDIO');has('Raport do ChatGPT');
+ await click('WHEEL','NEXT','AUDIO','AUDIO');has('2 / 3');
+ state=3;await click('AUDIO');has('3 / 3');state=4;await click('AUDIO');has('Test:');
+ await click('AUDIO');assert.equal(writes.length,0);clock+=11000;await click('AUDIO');assert.equal(writes.length,0);
+ await click('AUDIO');assert.equal(state,3);await click('AUDIO','AUDIO');assert.deepStrictEqual(writes,[3,4]);
+ await click('WHEEL','NEXT','NEXT','AUDIO');input({steps:-2});has('OBROT -2');await click('NEXT');has('Brak zdarzen');
+ await click('WHEEL','NEXT','AUDIO');for(let i=1;i<=6;i++){has(i+' / 6');await click('NEXT');}
+ fail=true;await assert.rejects(bass.apply(bus,read,cal,false),/Zweryfikuj/);
+ console.log('OK: QR, menu, roller, guide, calibration A/B/A, parked guard, expiry, apply, restore, verification failure');
+ const server=require('./assistant')('test',async(u,o)=>{
+  assert.equal(u,'https://api.openai.com/v1/responses');assert.equal(JSON.parse(o.body).store,false);
+  return {ok:true,json:async()=>({output:[{content:[{type:'output_text',text:'OK'}]}]})};
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ try{
+  const origin='http://127.0.0.1:'+server.address().port;
+  const ask=(o,input)=>fetch(origin+'/ask',{method:'POST',headers:{origin:o,'Content-Type':'application/json'},body:JSON.stringify({input})});
+  assert((await (await fetch(origin)).text()).includes('Asystent głosowy'));
+  assert.equal((await ask('https://example.com','test')).status,403);
+  assert.equal((await ask(origin,'')).status,400);
+  assert.equal(await (await ask(origin,'test')).text(),'OK');
+  console.log('OK: local HTTP, origin check, mock API response');
+ }finally{server.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -36,8 +36,8 @@
       "id": "f44_bimmergpt",
       "kind": "app",
       "title": "BimmerGPT Lab",
-      "description": "BMW F44 | Odczyt i porównanie ustawień HiFi, test rolki kierownicy",
-      "version": "0.1.0",
+      "description": "BMW F44 | Odczyt i porównanie ustawień HiFi, kalibracja basu, raport QR i test rolki",
+      "version": "0.2.0",
       "path": "bimmergpt/apps/f44_bimmergpt",
       "manifest": "app.json",
       "mguHmi": [

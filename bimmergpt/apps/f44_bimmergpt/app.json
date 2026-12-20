@@ -1,8 +1,8 @@
 {
   "id": "f44_bimmergpt",
   "title": "BimmerGPT Lab",
-  "description": "F44 | Test kierownicy i diagnostyka trzaskow na postoju",
-  "version": "0.1.0",
+  "description": "HiFi | Skan, kalibracja basu, raport QR, rolka",
+  "version": "0.2.0",
   "vendor": "F44 Lab",
   "loggingId": "BG44",
   "iconGlyph": "BG",
@@ -18,8 +18,13 @@
       "_optional": "Odczyt audio",
       "_methods": [
         "getListMainSinks",
-        "getListMainSinkSoundProperties"
+        "getListMainSinkSoundProperties",
+        "setMainSinkSoundProperty"
       ]
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "_optional": "Potwierdzenie postoju",
+      "statusCarSpeed2": "r"
     }
   },
   "screens": [
@@ -30,11 +35,11 @@
       "buttons": [
         [
           "BTN_WHEEL",
-          "Rolka"
+          "Menu"
         ],
         [
           "BTN_AUDIO",
-          "Poradnik"
+          "Wybierz"
         ],
         [
           "BTN_SCAN",

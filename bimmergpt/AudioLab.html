@@ -2,11 +2,23 @@
 <style>
 *{box-sizing:border-box}body{background:#080f1c;color:#f4f7fc;font:16px/1.5 system-ui;margin:auto;max-width:1060px;padding:5vw 4vw}header{color:#65dfde;letter-spacing:3px;font-size:13px;font-weight:700}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.05em;line-height:1.04;margin:26px 0 16px}h2{font-size:20px;margin-top:0}p,small{color:#b6c6df}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;margin:28px 0}article,section{background:#101d31;border:1px solid #273851;padding:22px;border-radius:20px}button,label{font:inherit;cursor:pointer;background:#72e0df;color:#062131;padding:10px 15px;border:0;border-radius:9px;font-weight:650;display:inline-block}article button{background:#1b334d;color:#b1e6ff;margin:3px;font-size:14px}input{width:100%;margin-bottom:15px}canvas{width:100%;height:105px;border-radius:10px;background:#081324}audio,textarea{width:100%;margin:12px 0}textarea{background:#0b1525;color:white;border:1px solid #425574;border-radius:10px;padding:14px;font:inherit}output{display:block;color:#a6f2eb}article p{overflow-wrap:anywhere}button:focus{outline:2px solid white}
 </style>
-<header>F44 &nbsp; / &nbsp; AUDIO LAB &nbsp; · &nbsp; 01</header>
+<header>F44 &nbsp; / &nbsp; AUDIO LAB &nbsp; · &nbsp; 02</header>
 <h1>Gdzie słychać trzaski?</h1>
 <p>Wczytaj nagrania tego samego fragmentu, przed zmianą basu i po niej. Ustaw telefon w tym samym miejscu. Analiza odbywa się w przeglądarce. Pliki pozostają na urządzeniu.</p>
 <main></main>
 <section><h2>Raport do rozmowy z ChatGPT</h2><small>Impulsy mogą pochodzić z perkusji, samego nagrania lub mikrofonu. Liczba znaczników nie mierzy uszkodzenia. Odsłuchaj wskazane miejsca przed porównaniem.</small><textarea rows="7" readonly></textarea><button id="copy">Kopiuj raport</button> <span id="feedback"></span></section>
+<section style="margin-top:20px">
+<h2>Asystent głosowy • HiFi</h2>
+<p>Wklej tekst z kodu QR lub zadaj pytanie. Przycisk „Zapytaj” wysyła do OpenAI tylko tekst raportu, pytanie i ostatnie wypowiedzi z tej sesji. API jest płatne osobno. Dyktowanie może korzystać z usługi głosowej przeglądarki.</p>
+<textarea id="question" rows="3" maxlength="2400" placeholder="Co słyszysz i w którym miejscu utworu?" aria-label="Pytanie i odczyt HiFi"></textarea>
+<button id="mic">Dyktuj</button> <button id="ask">Zapytaj</button> <button id="read">Odczytaj</button> <button id="end">Wyczyść rozmowę</button>
+<output id="reply" style="white-space:pre-wrap;margin:18px 0" aria-live="polite"></output>
+</section>
+<section style="margin-top:20px"><h2>Krótki odsłuch stereo</h2>
+<p>Na postoju podłącz komputer do nagłośnienia, ścisz je i wybierz kanał. Jeden sygnał trwa 0,7 s. Kanał stereo może trafiać do kilku głośników.</p>
+<select id="freq" aria-label="Częstotliwość" style="padding:12px;border-radius:8px;font-size:16px"><option>80 Hz</option><option>100 Hz</option><option>125 Hz</option><option>250 Hz</option><option>1000 Hz</option></select>
+<button id="left">Lewy</button> <button id="right">Prawy</button> <button id="stop">Stop</button>
+</section>
 <script>
 const reports=['',''],box=document.querySelector('textarea');
 function update(){box.value='BMW F44 218d, HiFi, iDrive 7. Słyszę trzaski. To pomiary szybkich zmian sygnału z nagrania, nie kody błędów.\n'+reports.filter(Boolean).join('\n')+'\nPomóż odróżnić problem źródła, nagrania i głośników. Zaproponuj kolejny test na postoju.'}
@@ -36,13 +48,14 @@ let playing;
  el.innerHTML='<h2>'+name+'</h2><input aria-label="'+name+'" type=file accept="audio/*,.m4a,.wav,.mp3"><canvas width="800" height="210"></canvas><output>Wybierz nagranie do 30 MB.</output><audio controls></audio><div></div>';
  const [input,cv,out,player,links]=el.querySelectorAll('input,canvas,output,audio,div'),g=cv.getContext('2d');
  player.onplay=()=>{if(playing&&playing!==player)playing.pause();playing=player};
- input.onchange=async()=>{
-  const f=input.files[0];if(!f)return;input.disabled=true;reports[i]='';update();links.replaceChildren();player.pause();if(player.src)URL.revokeObjectURL(player.src);player.removeAttribute('src');player.load();g.clearRect(0,0,800,210);
+ input.onchange=()=>el.loadRecording(input.files[0]);
+ el.loadRecording=async f=>{
+  if(!f)return;input.disabled=true;reports[i]='';update();links.replaceChildren();player.pause();if(player.src)URL.revokeObjectURL(player.src);player.removeAttribute('src');player.load();g.clearRect(0,0,800,210);
   let ac;try{
    if(f.size>30*1024*1024)throw Error();
    out.textContent='Analiza…';ac=new AudioContext();player.src=URL.createObjectURL(f);
    await new Promise((ok,fail)=>{player.onloadedmetadata=ok;player.onerror=fail;if(player.readyState)ok()});
-   if(!Number.isFinite(player.duration)||player.duration>90)throw Error();
+   if((!Number.isFinite(player.duration)&&f instanceof File)||(Number.isFinite(player.duration)&&player.duration>90))throw Error();
    const r=find(await ac.decodeAudioData(await f.arrayBuffer()));
    g.fillStyle='#56becb';for(let j=0;j<800;j++){let v=Math.min(100,r.env[j]*100);g.fillRect(j,105-v,1,2*v+1)}
    g.fillStyle='#ffae6c';for(const t of r.hits)g.fillRect(t/r.t*800,0,3,210);
@@ -53,5 +66,74 @@ let playing;
   }catch(e){out.textContent='Użyj pliku WAV, MP3 lub M4A do 90 s i 30 MB w obsługiwanej przeglądarce.'}
   finally{if(ac)ac.close();input.disabled=false}
  }
+});
+const el=id=>document.getElementById(id);
+let historyText='',recognizer,voiceText='',toneCtx;
+const speak=()=>{
+ if(!window.speechSynthesis||!voiceText)return;
+ speechSynthesis.cancel();const msg=new SpeechSynthesisUtterance(voiceText);msg.lang='pl-PL';speechSynthesis.speak(msg);
+};
+el('read').onclick=speak;
+el('end').onclick=()=>{
+ if(recognizer)recognizer.abort();
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ historyText=voiceText=el('reply').textContent=el('question').value='';
+};
+el('mic').onclick=()=>{
+ const Voice=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Voice){el('reply').textContent='Użyj mikrofonu klawiatury lub wpisz pytanie.';return;}
+ if(recognizer){recognizer.stop();return;}
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ recognizer=new Voice();recognizer.lang='pl-PL';
+ recognizer.onresult=e=>{el('question').value=(el('question').value+' '+e.results[0][0].transcript).trim().slice(0,2400)};
+ recognizer.onerror=()=>el('reply').textContent='Brak dyktowania. Sprawdź uprawnienia mikrofonu.';
+ recognizer.onend=()=>{recognizer=null;el('mic').textContent='Dyktuj'};
+ recognizer.start();el('mic').textContent='Zatrzymaj';
+};
+el('ask').onclick=async()=>{
+ if(location.origin!=='http://127.0.0.1:8787'){el('reply').textContent='Otwórz Audio Lab przez node assistant.js lub skopiuj raport do ChatGPT.';return;}
+ const q=el('question').value.trim()||'Co sprawdzić dalej?';
+ el('ask').disabled=el('end').disabled=true;el('reply').textContent='Czekam na odpowiedź…';
+ try{
+  const input=[box.value,historyText.slice(-4500),'Pytanie: '+q].join('\n');
+  const r=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input})});
+  const answer=await r.text();el('reply').textContent=answer;
+  if(r.ok){voiceText=answer;historyText=(historyText+'\nJa: '+q+'\nAI: '+answer).slice(-4500);el('question').value='';speak();}
+ }catch(e){el('reply').textContent='Sprawdź działanie serwera Audio Lab.';}
+ finally{el('ask').disabled=el('end').disabled=false;}
+};
+function stopTone(){if(toneCtx){toneCtx.close();toneCtx=null;}}
+function tone(pan){
+ stopTone();if(playing)playing.pause();if(window.speechSynthesis)speechSynthesis.cancel();
+ const ac=toneCtx=new AudioContext(),osc=ac.createOscillator(),gain=ac.createGain(),p=ac.createStereoPanner();
+ p.pan.value=pan;osc.frequency.value=parseInt(el('freq').value,10);
+ const t=ac.currentTime;gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.025,t+.06);
+ gain.gain.setValueAtTime(.025,t+.6);gain.gain.linearRampToValueAtTime(0,t+.7);
+ osc.connect(gain).connect(p).connect(ac.destination);osc.onended=()=>{if(ac===toneCtx)stopTone()};osc.start(t);osc.stop(t+.71);
+}
+el('left').onclick=()=>tone(-1);el('right').onclick=()=>tone(1);el('stop').onclick=stopTone;
+let recording=null;
+document.querySelectorAll('article').forEach((el,i)=>{
+ const btn=document.createElement('button'),input=el.querySelector('input'),out=el.querySelector('output');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return;
+ btn.textContent='Nagraj 10 s';el.insertBefore(btn,el.querySelector('canvas'));
+ btn.onclick=async()=>{
+  if(recording||input.disabled)return;
+  recording=true;btn.disabled=true;let stream;
+  function done(){if(stream)stream.getTracks().forEach(t=>t.stop());recording=null;btn.disabled=false;btn.textContent='Nagraj 10 s';}
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:{autoGainControl:false,noiseSuppression:false,echoCancellation:false}});
+   const media=new MediaRecorder(stream),chunks=[];
+   media.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};
+   media.onstop=()=>{
+    done();
+    const blob=new Blob(chunks,{type:media.mimeType});
+    el.loadRecording(blob);
+   };
+   media.onerror=()=>{done();out.textContent='Nagranie nie powiodło się.'};
+   media.start();btn.textContent='Nagrywam…';
+   setTimeout(()=>{if(media.state==='recording')media.stop()},10000);
+  }catch(e){done();out.textContent='Sprawdź dostęp do mikrofonu lub wybierz plik.';}
+ };
 });
 </script></html>
