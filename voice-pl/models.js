@@ -33,6 +33,12 @@ async function prepare(py,status){
  if(process.arch!=='x64')throw Error('Wymagany Linux x86_64');
  if(!fs.existsSync(root))fs.mkdirSync(root,0o700);
  if(fs.existsSync(root+'/pl-022/ready'))return;
+ // Uplink rescans the deploy tool's UID registrations every five seconds.
+ if(!fs.existsSync(root+'/lib.zip')||!fs.existsSync(root+'/pl.zip')){
+  if(!network.pickUid(options))throw Error('Brak MGU Uplink UID');
+  status('Czekam na Internet uplink');
+  await new Promise(resolve=>setTimeout(resolve,6000));
+ }
  for(const k of ['lib','pl']){
   if(fs.existsSync(root+'/'+k+'.zip'))continue;
   status(k==='lib'?'Pobieram silnik mowy':'Pobieram jezyk polski');

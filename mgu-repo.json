@@ -59,7 +59,7 @@
       "id": "bimmer-voice-pl",
       "kind": "tool",
       "title": "Bimmer Voice PL",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Eksperymentalna usługa root. Polskie komendy, dwie strefy, profile temperatury i głośność. Wymaga pobrania modelu.",
       "mguHmi": [
         "ID7"
@@ -68,7 +68,7 @@
       "requires": {
         "mgu-deploy": "0.7.11",
         "mgu-python": "1.0.2",
-        "mgu-uplink": "1.1.1"
+        "mgu-uplink": "0.6.0"
       },
       "path": "voice-pl"
     }
