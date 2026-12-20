@@ -1,10 +1,22 @@
-# BimmerGPT Lab 0.2.1 • BMW F44 z iDrive 7
+# BimmerGPT Lab 0.2.2 • BMW F44 z iDrive 7
 
 Eksperymentalna wersja na postój. Sprawdzona na komputerze i w emulatorze. Zgodność z F44 218d z wersją 03/2021.30 wymaga próby w samochodzie. Zwykły skan wykonuje wyłącznie odczyt. Funkcja testu basu może zmienić jeden parametr po ręcznej kalibracji i dwukrotnym potwierdzeniu.
 
 ## Instalacja w samochodzie
 
 W MGU Store wybierz BinsterPL/boika, gałąź mgu-store. Odśwież źródło i zainstaluj lub zaktualizuj BimmerGPT Lab. Jeżeli Store zgłosi niezgodność, zapisz komunikat i przerwij próbę. Usunięcie aplikacji przez Uninstall nie cofa zmian basu. BOIKA badge i adapter Carly nie są wymagane.
+
+## 07 – Test trzasków
+
+Na postoju zanotuj ustawienia, ścisz muzykę i wybierz 10 sekund utworu, w których słyszysz trzask. Przez cały test zachowaj tę samą głośność, źródło i fragment. W menu przejdź do 07 przyciskiem Dalej i naciśnij Wybierz.
+
+1. Wybierz odczyt. Posłuchaj fragmentu. Dalej przełącza odpowiedź „Słyszę trzaski” / „Brak trzasków”. Wybierz zatwierdza.
+2. Ustaw ręcznie w BMW sam bas na zero. Wróć do 07, odczytaj wartości i powtórz odsłuch.
+3. Zostaw bas na zero. Ustaw ręcznie wysokie tony na zero i powtórz krok. Wybierz na ekranie wyniku otwiera raport QR. Wynik opiera się na Twoich odpowiedziach. Aplikacja nie nagrywa kabiny.
+
+Wyniki są prezentowane w kolejności 1/2 i 1/3. Test sprawdza, czy pojedyncze zmiany odpowiadają oczekiwanym parametrom. Wartości są surowe, nie w decybelach. Nie zmieniaj innych opcji podczas pomiaru. Jeśli inne pola też się zmienią lub suwak działa w innej skali, skorzystaj z porównania ręcznego. Jeśli któryś suwak był na zerze, nie można potwierdzić jego działania. Aplikacja wyłącza wtedy zapis profili.
+
+Na ekranie wyniku Dalej pozwala wybrać sąsiednią zmierzoną parę wartości. Ścisz muzykę i potwierdź dwukrotnie przez Wybierz w ciągu 10 sekund. Każde przejście dotyczy jednego suwaka. Wymaga pełnej zgodności bieżących odczytów i zerowej prędkości. Powrót z obu zer do początkowej pary wymaga dwóch przejść, najpierw wysokie, potem bas. Możesz też przywrócić suwaki ręcznie w menu BMW. Po błędzie sprawdź oba suwaki w BMW. Wyjście, anulowanie, reset lub upływ 20 minut nie przywracają ich automatycznie. Niedokończone odczyty są przechowywane lokalnie w pop-test.json. Po zakończeniu testu i zamknięciu procesu aplikacji nie ma automatycznego wznowienia zapisu.
 
 ## Głos i temperatura
 

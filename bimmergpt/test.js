@@ -92,3 +92,32 @@ async function comfortTest(){
  ui.close();assert.equal(ends,1);console.log('OK: missing catalog, optional notifications, passive method listing and unsubscribe');
 }
 comfortTest().catch(e=>{console.error(e);process.exitCode=1;});
+async function testPop(){
+ const pop=require('./'+dir+'pop');
+ const start={'1/2':10,'1/3':10,'1/4':0,'1/5':0,'1/16':0,'1/17':-5,'1/18':5,'1/27':0,'1/28':0,'1/39':0,'1/42':1,'1/44':56};
+ let state={...start},speed=0,writes=[],message='';
+ const read=async()=>({values:{...state},failed:0,skipped:0});
+ const bus={proxy:async()=>({getValue:async()=>({speedVehicleCentreOfGravity:speed})}),call:async(p,m,a)=>{
+  assert.equal(m,'setMainSinkSoundProperty');const v=a.soundProperty;
+  writes.push([v.type,v.value]);state['1/'+v.type]=v.value;return {amError:0};
+ }};
+ const build=()=>pop.create({signals:bus,log:{warn(){}}},read,(s,text)=>message=text);
+ const ui=build(),select=()=>ui.select();
+ const samples=[await read()];
+ await select();await select();state['1/3']=0;await select();assert(ui.view()[4].includes('nie pasuje'));
+ state['1/3']=10;state['1/2']=0;samples.push(await read());await select();ui.next();await select();
+ state['1/3']=0;samples.push(await read());await select();ui.next();await select();
+ assert(ui.view()[1].includes('po wyzerowaniu basu'));assert.equal(await select(),'qr');
+ assert.equal(message,'10 / 10 trzaski; 0 / 10 czysto; 0 / 0 czysto');
+ assert.deepStrictEqual(writes,[]);
+ speed=1;await assert.rejects(pop.switchOne(bus,read,samples,2,1));speed=0;
+ await assert.rejects(pop.switchOne(bus,read,samples,2,0));
+ state['1/4']=1;await assert.rejects(pop.switchOne(bus,read,samples,2,1));state['1/4']=0;
+ ui.next();await select();ui.leave();assert.deepStrictEqual(writes,[]);
+ ui.next();await select();await select();ui.next();await select();await select();
+ assert.deepStrictEqual(writes,[[3,10],[2,10]]);assert.deepStrictEqual(state,start);
+ state['1/2']=0;state['1/3']=0;
+ const zero=build();for(let i=0;i<4;i++)await zero.select();zero.next();assert(zero.view()[3].includes('Zacznij'));
+ console.log('OK: QR sample, A/B/C, wrong slider, no writes by default, cancel, speed, stale state, restore, zero');
+}
+testPop().catch(e=>{console.error(e);process.exitCode=1;});
