@@ -1,0 +1,57 @@
+<!doctype html><html lang="pl"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Audio Lab · F44</title>
+<style>
+*{box-sizing:border-box}body{background:#080f1c;color:#f4f7fc;font:16px/1.5 system-ui;margin:auto;max-width:1060px;padding:5vw 4vw}header{color:#65dfde;letter-spacing:3px;font-size:13px;font-weight:700}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.05em;line-height:1.04;margin:26px 0 16px}h2{font-size:20px;margin-top:0}p,small{color:#b6c6df}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;margin:28px 0}article,section{background:#101d31;border:1px solid #273851;padding:22px;border-radius:20px}button,label{font:inherit;cursor:pointer;background:#72e0df;color:#062131;padding:10px 15px;border:0;border-radius:9px;font-weight:650;display:inline-block}article button{background:#1b334d;color:#b1e6ff;margin:3px;font-size:14px}input{width:100%;margin-bottom:15px}canvas{width:100%;height:105px;border-radius:10px;background:#081324}audio,textarea{width:100%;margin:12px 0}textarea{background:#0b1525;color:white;border:1px solid #425574;border-radius:10px;padding:14px;font:inherit}output{display:block;color:#a6f2eb}article p{overflow-wrap:anywhere}button:focus{outline:2px solid white}
+</style>
+<header>F44 &nbsp; / &nbsp; AUDIO LAB &nbsp; · &nbsp; 01</header>
+<h1>Gdzie słychać trzaski?</h1>
+<p>Wczytaj nagrania tego samego fragmentu, przed zmianą basu i po niej. Ustaw telefon w tym samym miejscu. Analiza odbywa się w przeglądarce. Pliki pozostają na urządzeniu.</p>
+<main></main>
+<section><h2>Raport do rozmowy z ChatGPT</h2><small>Impulsy mogą pochodzić z perkusji, samego nagrania lub mikrofonu. Liczba znaczników nie mierzy uszkodzenia. Odsłuchaj wskazane miejsca przed porównaniem.</small><textarea rows="7" readonly></textarea><button id="copy">Kopiuj raport</button> <span id="feedback"></span></section>
+<script>
+const reports=['',''],box=document.querySelector('textarea');
+function update(){box.value='BMW F44 218d, HiFi, iDrive 7. Słyszę trzaski. To pomiary szybkich zmian sygnału z nagrania, nie kody błędów.\n'+reports.filter(Boolean).join('\n')+'\nPomóż odróżnić problem źródła, nagrania i głośników. Zaproponuj kolejny test na postoju.'}
+update();
+document.querySelector('#copy').onclick=async()=>{let msg='Skopiowano';try{await navigator.clipboard.writeText(box.value)}catch(e){box.select();msg='Zaznaczono tekst. Wybierz Kopiuj.'}document.querySelector('#feedback').textContent=msg}
+function find(buf){
+ const rate=buf.sampleRate,step=Math.max(1,Math.floor(rate*.01)),N=Math.min(buf.length,rate*30),env=new Float32Array(800),hits=[];
+ for(let ch=0;ch<Math.min(2,buf.numberOfChannels);ch++){
+  const a=buf.getChannelData(ch);let peaks=[],avg=0;
+  for(let i=1;i<N;i+=step){let max=0,at=i;
+   for(let j=i;j<Math.min(N,i+step);j++){
+    const k=Math.floor(800*j/N);env[k]=Math.max(env[k],Math.abs(a[j]));
+    const d=Math.abs(a[j]-a[j-1]);if(d>max){max=d;at=j}
+   }peaks.push({max,at});
+  }
+  for(let i=4;i<peaks.length-4;i++){
+   const h=peaks[i];let base=0;for(let j=i-4;j<=i+4;j++)if(i!==j)base+=peaks[j].max/8;
+   if(h.max>.012&&h.max>base*5)hits.push({time:h.at/rate,ratio:h.max/(base+.0001)});
+  }
+ }
+ const unique=[];for(const h of hits.sort((a,b)=>b.ratio-a.ratio))if(unique.every(k=>Math.abs(k-h.time)>.08))unique.push(h.time);
+ return {env,t:N/rate,hits:unique.sort((a,b)=>a-b)};
+}
+let playing;
+['A · Ustawienie wyjściowe','B · Po zmianie basu'].forEach((name,i)=>{
+ const el=document.createElement('article');document.querySelector('main').append(el);
+ el.innerHTML='<h2>'+name+'</h2><input aria-label="'+name+'" type=file accept="audio/*,.m4a,.wav,.mp3"><canvas width="800" height="210"></canvas><output>Wybierz nagranie do 30 MB.</output><audio controls></audio><div></div>';
+ const [input,cv,out,player,links]=el.querySelectorAll('input,canvas,output,audio,div'),g=cv.getContext('2d');
+ player.onplay=()=>{if(playing&&playing!==player)playing.pause();playing=player};
+ input.onchange=async()=>{
+  const f=input.files[0];if(!f)return;input.disabled=true;reports[i]='';update();links.replaceChildren();player.pause();if(player.src)URL.revokeObjectURL(player.src);player.removeAttribute('src');player.load();g.clearRect(0,0,800,210);
+  let ac;try{
+   if(f.size>30*1024*1024)throw Error();
+   out.textContent='Analiza…';ac=new AudioContext();player.src=URL.createObjectURL(f);
+   await new Promise((ok,fail)=>{player.onloadedmetadata=ok;player.onerror=fail;if(player.readyState)ok()});
+   if(!Number.isFinite(player.duration)||player.duration>90)throw Error();
+   const r=find(await ac.decodeAudioData(await f.arrayBuffer()));
+   g.fillStyle='#56becb';for(let j=0;j<800;j++){let v=Math.min(100,r.env[j]*100);g.fillRect(j,105-v,1,2*v+1)}
+   g.fillStyle='#ffae6c';for(const t of r.hits)g.fillRect(t/r.t*800,0,3,210);
+   const times=r.hits.slice(0,12).map(t=>t.toFixed(2)+' s');
+   out.textContent=r.t.toFixed(1)+' s · impulsy do sprawdzenia: '+r.hits.length;
+   reports[i]=name+' • '+out.textContent+' • '+times.join(', ');update();
+   times.forEach((v,k)=>{let b=document.createElement('button');b.textContent='▶ '+v;b.onclick=()=>{player.currentTime=Math.max(0,r.hits[k]-.45);player.play()};links.append(b)});
+  }catch(e){out.textContent='Użyj pliku WAV, MP3 lub M4A do 90 s i 30 MB w obsługiwanej przeglądarce.'}
+  finally{if(ac)ac.close();input.disabled=false}
+ }
+});
+</script></html>

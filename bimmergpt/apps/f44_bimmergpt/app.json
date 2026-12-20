@@ -1,0 +1,51 @@
+{
+  "id": "f44_bimmergpt",
+  "title": "BimmerGPT Lab",
+  "description": "F44 | Test kierownicy i diagnostyka trzaskow na postoju",
+  "version": "0.1.0",
+  "vendor": "F44 Lab",
+  "loggingId": "BG44",
+  "iconGlyph": "BG",
+  "signals": {
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+      "_optional": "Test rolki",
+      "statusSpecialFunctionButton": "s",
+      "statusRotarySteps": "s",
+      "statusRotaryPress": "s"
+    },
+    "org.genivi.am.commandinterface.CommandControl": {
+      "_instances": "1",
+      "_optional": "Odczyt audio",
+      "_methods": [
+        "getListMainSinks",
+        "getListMainSinkSoundProperties"
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "BimmerGPT Lab",
+      "buttons": [
+        [
+          "BTN_WHEEL",
+          "Rolka"
+        ],
+        [
+          "BTN_AUDIO",
+          "Poradnik"
+        ],
+        [
+          "BTN_SCAN",
+          "Skan HiFi"
+        ],
+        [
+          "BTN_NEXT",
+          "Dalej"
+        ]
+      ]
+    }
+  ],
+  "settings": []
+}

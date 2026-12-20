@@ -31,6 +31,29 @@
         "boika-badge": "2.9.0",
         "app-privacy": "1.0.0"
       }
+    },
+    {
+      "id": "f44_bimmergpt",
+      "kind": "app",
+      "title": "BimmerGPT Lab",
+      "description": "BMW F44 | Odczyt i porównanie ustawień HiFi, test rolki kierownicy",
+      "version": "0.1.0",
+      "path": "bimmergpt/apps/f44_bimmergpt",
+      "manifest": "app.json",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "build": {
+        "python": "bimmergpt/kit/tools/build.py",
+        "args": [
+          "{id}"
+        ],
+        "output": "bimmergpt/dist/{id}@{version}.tgz",
+        "shared": [
+          "bimmergpt/kit"
+        ]
+      }
     }
   ]
 }
