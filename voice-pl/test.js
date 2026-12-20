@@ -83,3 +83,43 @@ press(115,{key:'GEDRUECKT'},{key:'NICHT_GEDRUECKT'});assert.equal(sandbox.hits,2
 sandbox.busy=true;sandbox.child=null;sandbox.cancelled=false;press(160);
 assert.equal(sandbox.cancelled,true);assert.equal(sandbox.hits,2);
 console.log('Simulated steering button OK');
+
+// Startup must survive late providers, optional generator errors and alternate key spelling.
+async function startupChecks(){
+ const {availability}=require('./voice');
+ const keys=['steering','audioCmd','mediaOverlay','climate'];
+ const online=new Set();
+ const delayed={isProxyAvailable:async key=>online.has(key)};
+ for(const key of keys){
+  assert.equal(await availability(delayed),key==='climate'?'audio':key);
+  online.add(key);
+ }
+ assert.equal(await availability(delayed),'full');
+ online.delete('mediaOverlay');
+ assert.equal(await availability(delayed),'mediaOverlay');
+ const steering='de.bmw.infotainment.controlelements.SteeringWheelPushButton';
+ const phone='de.bmw.infotainment.connectivity.telephony.VoiceCall';
+ const db={interfaces:{[phone]:{fields:{state:{notifier:{id:1}}}},
+  [steering]:{fields:{statusPTTButton1:{notifier:{id:2}}}}}};
+ const fakeGen={generate(db,manifest){
+  const iface=Object.keys(manifest.proxies)[0];
+  if(iface===phone)throw Error('optional');
+  return {[iface.replace(/\./g,'_')]:{instances:{'1':{}}}};
+ }};
+ let receive;
+ const sdk={buildProxy:async()=>({init:async()=>{},subscribeToAvailability:fn=>fn(true),subscribe:o=>{receive=o.onReceive;}})};
+ const ctx={module:{},process:{env:{}},setImmediate,gen:fakeGen,require:name=>{
+  if(name==='fs')return {readFileSync:()=>JSON.stringify(db)};
+  if(name==='/usr/lib/someip.node')return sdk;
+  return require(name);
+ }};
+ vm.runInNewContext(fs.readFileSync(__dirname+'/bus.js','utf8')+'\nloadIFConfigGenerator=()=>gen;',ctx);
+ let value;
+ const bus=new ctx.module.exports.CarController({button:v=>{value=v;}});
+ assert.equal(await bus.initHardwareBus(),true);
+ assert.equal(await bus.isProxyAvailable('steering'),true);
+ assert.equal(bus.failure.voiceCall,'generator');
+ receive(1);assert.equal(value,1);
+ console.log('Startup, delayed services and PTT subscription OK');
+}
+startupChecks().catch(e=>{console.error(e);process.exitCode=1;});

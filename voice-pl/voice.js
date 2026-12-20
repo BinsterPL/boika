@@ -103,10 +103,35 @@ async function main(){
   }catch(e){status(e.message.slice(0,55));await new Promise(r=>setTimeout(r,120000));}
  }
  status('Lacze z iDrive');
- if(!await car.initHardwareBus()||!car.proxies.audioCmd||!car.proxies.mediaOverlay||!car.proxies.climate)throw Error();
- for(const key of ['steering','audioCmd','mediaOverlay','climate']){
-  if(!await car.isProxyAvailable(key))throw Error('Brak '+key);
+ const subscribed=await car.initHardwareBus();
+ const names={steering:'V10 Przycisk MIC',audioCmd:'V11 Audio',mediaOverlay:'V12 Sygnal startu'};
+ for(const key of Object.keys(names)){
+  if(!car.proxies[key]||(key==='steering'&&!subscribed)){
+   throw Error(names[key]+' - '+(car.failure[key]||'brak'));
+  }
  }
- ready=true;status('Gotowy. Nacisnij krotko mikrofon');
+ // Providers often register later than their local proxies. Keep the same subscriptions.
+ let previous='';
+ for(;;){
+  if(!busy){
+   const state=await availability(car);
+   if(!busy&&previous!==state){
+    previous=state;down=0;ready=state==='full'||state==='audio';
+    status(state==='full'?'Gotowy. Nacisnij krotko mikrofon':
+      state==='audio'?'Gotowy - tylko audio. Brak Climate2':names[state]+' - czekam na iDrive');
+   }
+  }
+  await new Promise(resolve=>setTimeout(resolve,ready?8000:2500));
+ }
 }
-main().catch(()=>{status('Brak zgodnych uslug iDrive');setTimeout(()=>process.exit(1),30000);});
+async function availability(bus){
+ for(const key of ['steering','audioCmd','mediaOverlay']){
+  if(!await bus.isProxyAvailable(key))return key;
+ }
+ return await bus.isProxyAvailable('climate')?'full':'audio';
+}
+if(require.main===module)main().catch(e=>{
+ ready=false;
+ status(/^V[0-9]{2} /.test(e.message)?e.message:'V99 Blad startu uslugi');
+});
+module.exports={availability};

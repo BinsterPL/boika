@@ -264,7 +264,7 @@ class CarController {
   this.opts=Object.assign({catalogPath:CATALOG_PATH,someipPath:SOMEIP_PATH},opts);
   this.state={liveCar:false,callActive:false,reverse:false,media:{}};
   this._nativeChain=Promise.resolve();this._overlayChain=Promise.resolve();
-  this.proxies={};this.proxyIfaceMap={};this.phone=false;this.projected=false;
+  this.proxies={};this.availability={};this.proxyIfaceMap={};this.phone=false;this.projected=false;
  }
     log(msg) {
         if (this.opts.onLog) this.opts.onLog(msg);
@@ -286,7 +286,7 @@ class CarController {
     async isProxyAvailable(key) {
         const px = this.proxies[key];
         if (!px) return false;
-        if (typeof px.isAvailable !== 'function') return true;
+        if (typeof px.isAvailable !== 'function') return this.availability[key] === true;
         try { return !!(await this.nativeTick(() => px.isAvailable())); } catch (e) { return false; }
     }
 
@@ -440,20 +440,18 @@ class CarController {
     }
 
     async initHardwareBus() {
-        if (!fs.existsSync(this.opts.someipPath) || !fs.existsSync(this.opts.catalogPath)) {
-            this.log('simulation mode (MGU SOME/IP absent)');
-            return false;
-        }
+        this.failure = {};
         let someip, db, gen;
-        try {
-            someip = require(this.opts.someipPath);
-            db = JSON.parse(fs.readFileSync(this.opts.catalogPath, 'utf8'));
-            gen = loadIFConfigGenerator();
-        } catch (e) {
-            this.log('SOME/IP load warning: ' + e.message);
-            return false;
+        try { someip = require(this.opts.someipPath); }
+        catch (e) {
+            try { someip = require('someip'); }
+            catch (err) { throw Error('V01 Brak modulu SOME/IP'); }
         }
-        if (!gen || !db || !db.interfaces) return false;
+        try { db = JSON.parse(fs.readFileSync(this.opts.catalogPath, 'utf8')); }
+        catch (e) { throw Error('V02 Blad katalogu SOME/IP'); }
+        if (!db || !db.interfaces) throw Error('V02 Brak interfejsow');
+        try { gen = loadIFConfigGenerator(); } catch (e) {}
+        if (!gen || typeof gen.generate !== 'function') throw Error('V03 Brak IFConfigGenerator');
 
         const bindings = [];
         let steeringSubscribed = false;
@@ -516,29 +514,47 @@ class CarController {
             }
         }
 
-        let allGenerated = {};
-        try {
-            allGenerated = gen.generate(db, { proxies: mergedProxies, services: {} }) || {};
-        } catch (e) {
-            this.log('generate warning: ' + e.message);
-            return false;
-        }
         this.db = { datatypes: db.datatypes, interfaces: slimInterfaces };
-        db = null;
-
-
-        for (let i = 0; i < bindings.length; i++) {
-            const b = bindings[i];
-            const cfg = allGenerated[b.ifaceName];
-            if (!cfg) continue;
-            const inst = b.instanceHint || Object.keys(cfg.instances || { '1': 1 })[0] || '1';
-            if (cfg.instances && !cfg.instances[inst]) continue;
-            const px = await this.nativeTick(() =>
-                someip.buildProxy(cfg, String(inst))
-                    .then((p) => p.init().then(() => p))
-                    .catch(() => null)
-            );
-            if (!px) continue;
+        // Isolate optional interfaces. Some ID7 generators use underscore-separated keys.
+        for (const b of bindings) {
+            const iface = b.ifaceName;
+            const entry = mergedProxies[iface];
+            const fail = reason => { this.failure[b.key] = reason; };
+            if (!entry) { fail('brak w katalogu'); continue; }
+            let cfg;
+            try {
+                const generated = gen.generate(db, {proxies:{[iface]:Object.assign({},entry,{
+                    instances:b.instanceHint || '*' 
+                })},services:{}}) || {};
+                cfg = generated[iface] || generated[iface.replace(/\./g,'_')];
+                if (!cfg) {
+                    const keys = Object.keys(generated);
+                    if (keys.length===1 && keys[0].split(/[._]/).pop()===iface.split('.').pop()) cfg=generated[keys[0]];
+                }
+            } catch (e) { fail('generator'); continue; }
+            if (!cfg) { fail('konfiguracja'); continue; }
+            const inst = b.instanceHint || (cfg.instances && cfg.instances['1'] ? '1' : Object.keys(cfg.instances || {})[0]) || '1';
+            if (cfg.instances && !Object.prototype.hasOwnProperty.call(cfg.instances,inst)) {
+                fail('instancja'); continue;
+            }
+            const px = await this.nativeTick(async () => {
+                const proxy = await someip.buildProxy(cfg,String(inst));
+                await proxy.init();
+                return proxy;
+            }).catch(()=>null);
+            if (!px) { fail('inicjalizacja'); continue; }
+            if (typeof px.subscribeToAvailability === 'function') {
+                await this.nativeTick(()=>px.subscribeToAvailability(up=>{
+                    this.availability[b.key] = !!up;
+                    if (up && b.onField) {
+                        for (const f of Object.keys(b.resolvedAttrs)) {
+                            if (b.resolvedAttrs[f].includes('r')) {
+                                this.nativeTick(()=>px.getValue(f,2500)).then(v=>b.onField(f,v,true)).catch(()=>{});
+                            }
+                        }
+                    }
+                })).catch(()=>{});
+            }
             this.proxies[b.key] = px;
             this.proxyIfaceMap[b.key] = b.ifaceName;
             this.state.liveCar = true;
@@ -564,6 +580,7 @@ class CarController {
         }
 
 
+        if (!steeringSubscribed && this.proxies.steering) this.failure.steering='brak subskrypcji PTT';
         return steeringSubscribed && !!this.proxies.steering;
     }
 }
