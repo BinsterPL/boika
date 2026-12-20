@@ -1,10 +1,18 @@
-# BimmerGPT Lab 0.2.0 • BMW F44 z iDrive 7
+# BimmerGPT Lab 0.2.1 • BMW F44 z iDrive 7
 
 Eksperymentalna wersja na postój. Sprawdzona na komputerze i w emulatorze. Zgodność z F44 218d z wersją 03/2021.30 wymaga próby w samochodzie. Zwykły skan wykonuje wyłącznie odczyt. Funkcja testu basu może zmienić jeden parametr po ręcznej kalibracji i dwukrotnym potwierdzeniu.
 
 ## Instalacja w samochodzie
 
 W MGU Store wybierz BinsterPL/boika, gałąź mgu-store. Odśwież źródło i zainstaluj lub zaktualizuj BimmerGPT Lab. Jeżeli Store zgłosi niezgodność, zapisz komunikat i przerwij próbę. Usunięcie aplikacji przez Uninstall nie cofa zmian basu. BOIKA badge i adapter Carly nie są wymagane.
+
+## Głos i temperatura
+
+Na postoju wybierz pozycję 06 i naciśnij Dalej. Krótko naciśnij przycisk mikrofonu, odczekaj sygnał i spróbuj komendy w języku asystenta. BMW opisuje angielskie „I am cold” i „I am too warm” dla obsługiwanych konfiguracji iDrive 7. Sprawdź zmianę na panelu klimatyzacji. Osobno zmień pokrętłem temperaturę kierowcy o jeden krok i przywróć ustawienie.
+
+Ekran obserwacji pokazuje najnowsze zgłoszenie. Kolejne naciśnięcia Dalej pokazują znalezione nazwy i odczyty. Pierwsze zgłoszenie nie dowodzi naciśnięcia przycisku. Licznik MIC / TEMP podaje liczbę wybranych pól. Sterowanie oznacza liczbę potencjalnych wpisów w katalogu, nie liczbę zweryfikowanych poleceń. Menu kończy test. Nie ma nagrywania głosu, zastępowania BMW ani zapisu temperatury. Rozpoznawanie polskich komend przez BimmerGPT pozostaje niedostępne.
+
+Moduł podczas budowy szuka w dostępnym katalogu MGU pól przycisku głosowego i temperatury. Sprawdza nazwy, wybiera maksymalnie 16 pól z powiadomieniami i do 8 opisów możliwych operacji. To heurystyka. Brak katalogu podczas instalacji lub brak pasujących nazw nie dowodzi braku funkcji w samochodzie. Bez danych z auta nie można wiarygodnie dobrać interfejsu dla tego rocznika.
 
 ## Obsługa
 

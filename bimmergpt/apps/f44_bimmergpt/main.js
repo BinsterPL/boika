@@ -29,7 +29,8 @@ mgu.run({async start(ctx) {
   } catch(err) {ctx.log.warn(String(err));}
  }
  const bass=require('./bass'), report=require('./report');
- const menu=['Skan i porownanie HiFi','Kalibracja i test basu','Raport QR do ChatGPT','Test prawej rolki','Poradnik odsluchu'];
+ const comfort=require('./comfort').create(ctx);
+ const menu=['Skan i porownanie HiFi','Kalibracja i test basu','Raport QR do ChatGPT','Test prawej rolki','Poradnik odsluchu','Glos i temperatura'];
  let index=0,delta='',qr=null,stage=0,first,lower,cal,stamp=0,arm=0,last=0;
  mode=5;
  // Resume measurements only. Never persist confirmation or authority to write.
@@ -124,6 +125,7 @@ mgu.run({async start(ctx) {
   ctx.ui.onClick(key,async()=>{
    if(busy||Date.now()-last<380)return;
    last=Date.now();busy=true;
+   if(mode===6&&key!=='BTN_NEXT')comfort.close();
    if(key!=='BTN_AUDIO')arm=0;
    try{await fn();}finally{busy=false;}
   });
@@ -131,6 +133,7 @@ mgu.run({async start(ctx) {
  bind('BTN_WHEEL',()=>{mode=5;note='';arm=0;});
  bind('BTN_SCAN',scan);
  bind('BTN_NEXT',()=>{
+  if(mode===6)comfort.next();
   if(mode===5)index=(index+1)%menu.length;
   if(mode===2)page=(page+1)%Math.max(1,frames.length);
   if(mode===1)step=(step+1)%guide.length;
@@ -147,13 +150,19 @@ mgu.run({async start(ctx) {
   if(index===1){mode=3;note='';return;}
   if(index===2)return showQR();
   if(index===3){mode=0;return;}
+  if(index===5){mode=6;comfort.open();return;}
   mode=1;step=0;
  });
  ctx.loop('MAIN',2,()=>{
   const t=ctx.theme(), c=ctx.canvas(1600,520).clear(t.bg);
-  G.frame(c,t,['BimmerGPT Lab     /     0.2.0'],0,[]);
+  G.frame(c,t,['BimmerGPT Lab     /     0.2.1'],0,[]);
   function label(msg,y,size,dim,x){c.text(msg,x||66,y,size,dim?t.dim:t.text,{font:dim?'label':'bold'});}
-  if(mode===4){
+  if(mode===6){
+   const view=comfort.view();
+   label('GLOS I TEMPERATURA    /    '+view.num,105,24,true);
+   view.lines.forEach((v,i)=>label(v,184+i*70,i===0?36:28,i>1));
+   label('Dalej: szczegoly testu. Menu: zakoncz odczyt.',470,25,true);
+  }else if(mode===4){
    if(qr)report.draw(c,qr);
    label('Raport do ChatGPT',155,40,false,540);
    label(qr?'Zeskanuj tekst kodu i wklej go do czatu.':'Brak kodu QR. Uzyj zdjecia ekranu.',240,30,false,540);
@@ -162,8 +171,8 @@ mgu.run({async start(ctx) {
   }else if(mode===5){
    label('F44    /    TYLKO NA POSTOJU',99,24,true);
    menu.forEach((v,i)=>{
-    const y=157+i*60;
-    if(index===i)c.fillRect(48,y-40,1090,52,'#164776');
+    const y=147+i*52;
+    if(index===i)c.fillRect(48,y-40,1090,48,'#164776');
     label('0'+(i+1)+'     '+v,y,32,index!==i);
    });
    label('Dalej: zmien pozycje. Wybierz: otworz. Menu: powrot.',472,25,true);

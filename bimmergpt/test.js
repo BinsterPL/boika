@@ -80,3 +80,15 @@ async function run(){
  }finally{server.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
+async function comfortTest(){
+ const comfort=require('./'+dir+'comfort');
+ const none=comfort.create({});none.open();assert(none.view().lines[3].includes('niedostepny'));none.close();
+ let receive,ends=0;
+ const watch=[['Example.SteeringWheel','voiceButton','MIC']];
+ const ctx={spec:{config:{comfort:{watch,catalog:true,controls:[['Example.Climate','setTemperature','method']]}}},signals:{watch:async(i,n,h)=>{receive=h.voiceButton;return {shutdown(){ends++}}}}};
+ const ui=comfort.create(ctx);ui.open();await Promise.resolve();
+ ui.next();receive(0);assert(ui.view().lines[3].includes('pierwszy'));receive(1);
+ assert(ui.view().lines[3].includes('zmiana'));ui.next();ui.next();assert(ui.view().lines[3].includes('nieaktywny'));
+ ui.close();assert.equal(ends,1);console.log('OK: missing catalog, optional notifications, passive method listing and unsubscribe');
+}
+comfortTest().catch(e=>{console.error(e);process.exitCode=1;});

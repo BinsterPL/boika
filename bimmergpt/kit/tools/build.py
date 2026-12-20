@@ -630,6 +630,9 @@ def build(app_id, language='en', preview_only=False):
             '_optional': 'following the head unit display language',
             'currentDisplayLanguage': 'rs',
         }
+    if app_id == 'f44_bimmergpt':
+        import comfort
+        comfort.configure(spec, UNIT_CATALOG)
     manifest = manifest_for(json.loads(json.dumps(spec)))
     missing = fit_to_unit(manifest, spec)
     for what, loses in missing.items():
