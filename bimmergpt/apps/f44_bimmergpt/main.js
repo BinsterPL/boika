@@ -44,6 +44,14 @@ mgu.run({async start(ctx) {
   loadPart();
  }
  const comfort=require('./comfort').create(ctx);
+ let voicePage=0;
+ const examples=[
+  ['Krotko nacisnij mikrofon. Po sygnale powiedz','Zimno mi   /   Goraco mi   /   Ustaw 21 stopni u pasazera','Ciszej   /   Glosniej   /   Jeszcze troche   /   Cofnij'],
+  ['Temperatura   /   od 18 do 28 C','Pol stopnia cieplej   /   U pasazera chlodniej o dwa stopnie','Kierowca 21 pasazer 23   /   Wyrownaj temperatury'],
+  ['Strefy i profile   /   domyslnie kierowca','Zamien temperatury   /   Ustaw jak u pasazera','Tryb komfort w obu strefach   /   Tryb cieply   /   Tryb chlodny'],
+  ['Pamiec do restartu   /   odczyt na ekranie','Zapamietaj temperatury   /   Przywroc moje temperatury','Pokaz temperatury   /   Jaka jest glosnosc'],
+  ['Muzyka   /   zmiana od 1 do 5 jednostek','Delikatnie ciszej   /   Podglosnij muzyke o dwa','Scisz radio o piec   /   Jeszcze raz   /   Cofnij zmiane']
+ ];
  const menu=['Skan i porownanie HiFi','Kalibracja i test basu','Raport QR do ChatGPT','Test prawej rolki','Poradnik odsluchu','Glos i temperatura','Test trzaskow'];
  let index=0,delta='',qr=null,stage=0,first,lower,cal,stamp=0,arm=0,last=0;
  mode=5;
@@ -149,7 +157,7 @@ mgu.run({async start(ctx) {
  bind('BTN_WHEEL',()=>{mode=5;note='';arm=0;});
  bind('BTN_SCAN',scan);
  bind('BTN_NEXT',()=>{
-  if(mode===9){showCapabilities();return;}
+  if(mode===9){if(++voicePage>=examples.length)showCapabilities();return;}
   if(mode===8&&parts.length>1){part=(part+1)%parts.length;loadPart();}
   if(mode===7)pop.next();
   if(mode===6)comfort.next();
@@ -172,12 +180,12 @@ mgu.run({async start(ctx) {
   if(index===2)return showQR();
   if(index===3){mode=0;return;}
   if(index===6){mode=7;return;}
-  if(index===5){mode=9;return;}
+  if(index===5){voicePage=0;mode=9;return;}
   mode=1;step=0;
  });
  ctx.loop('MAIN',2,()=>{
   const t=ctx.theme(), c=ctx.canvas(1600,520).clear(t.bg);
-  G.frame(c,t,['BimmerGPT Lab     /     0.2.4'],0,[]);
+  G.frame(c,t,['BimmerGPT Lab     /     0.2.5'],0,[]);
   function label(msg,y,size,dim,x){c.text(msg,x||66,y,size,dim?t.dim:t.text,{font:dim?'label':'bold'});}
   if(mode===9){
    let info='Osobny dodatek w MGU Store. Brak statusu.';
@@ -187,10 +195,11 @@ mgu.run({async start(ctx) {
    }catch(e){}
    label('BIMMER VOICE PL    /    NA POSTOJU',105,25,true);
    label(info,178,36,false);
-   label('Krotko nacisnij mikrofon. Po sygnale powiedz',244,27,true);
-   label('Zimno mi   /   Goraco mi   /   Ustaw 21 stopni u pasazera',307,31,false);
-   label('Ciszej   /   Glosniej   /   Jeszcze troche   /   Cofnij',364,30,false);
-   label('Dalej - katalog MGU       Wybierz - powrot',452,25,true);
+   const lines=examples[voicePage];
+   label(lines[0],244,27,true);
+   label(lines[1],307,31,false);
+   label(lines[2],364,30,false);
+   label((voicePage+1)+' / '+examples.length+'     Dalej - '+(voicePage===examples.length-1?'katalog MGU':'kolejne komendy')+'     Wybierz - powrot',452,25,true);
   }else if(mode===8){
    if(code)report.draw(c,code);
    const x=code?515:66;

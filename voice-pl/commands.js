@@ -1,26 +1,76 @@
 'use strict';
 const resolveType=require('./bus').resolveTypeDef;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const digits=['','jeden','dwa','trzy','cztery','piec','szesc','siedem','osiem'];
+const units=['','jeden','dwa','trzy','cztery','piec','szesc','siedem','osiem','dziewiec'];
+const numbers=new Map();
+for(let i=18;i<=28;i++){
+ const name=i===18?'osiemnascie':i===19?'dziewietnascie':('dwadziescia '+units[i-20]).trim();
+ for(const base of [name,String(i)]){
+  numbers.set(base,i);
+  if(i<28)for(const suffix of [' i pol',' przecinek piec','.5'])numbers.set(base+suffix,i+.5);
+ }
+}
+function target(s){
+ return numbers.get(s.replace(/ (?:stopni|stopnie|stopien|stopnia)(?: celsjusza)?$/,''));
+}
+const zones=[
+ ['PS','u pasazera|dla pasazera|po stronie pasazera|pasazerowi|pasazer'],
+ ['DR','u kierowcy|dla kierowcy|po stronie kierowcy|kierowcy|kierowca|u mnie|dla mnie|po mojej stronie'],
+ ['both','w obu strefach|na obie strefy|obie strefy|po obu stronach|dla obu stron|w calym aucie|w calym samochodzie|dla wszystkich|dla nas obojga']
+].map(([key,text])=>[key,new RegExp('^(?:'+text+') (.+)$'),new RegExp('^(.+) (?:'+text+')$')]);
 function parse(input,last){
- const s=input.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
-   .replace(/^(?:prosze |bmw |bimer |hej bmw )+/,'').replace(/ prosze$/,'').replace(/\s+/g,' ');
- if(/^(anuluj|stop|nic|niewazne|nic nie zmieniaj)$/.test(s))return {type:'cancel'};
- if(/^(cofnij|cofnij zmiane|przywroc poprzednie ustawienie|wroc do poprzedniego ustawienia)$/.test(s))return {type:'undo'};
- if(/^(jeszcze|jeszcze troche|jeszcze raz|jeszcze jeden stopien)$/.test(s))return last&&last.delta?{type:last.type,delta:last.delta,zone:last.zone}:null;
- if(/^(ciszej|troche ciszej|przycisz|przycisz muzyke|za glosno|jest za glosno)$/.test(s))return {type:'volume',delta:-3};
- if(/^(glosniej|troche glosniej|podglosnij|podglosnij muzyke|za cicho)$/.test(s))return {type:'volume',delta:3};
- const z=s.match(/ (?:u pasazera|po stronie pasazera|dla pasazera|po obu stronach|w obu strefach|u kierowcy|dla kierowcy)$/);
- const zone=!z||z[0].includes('kierowcy')?'DR':z[0].includes('obu')?'both':'PS';
- const phrase=z?s.slice(0,-z[0].length):s;
+ const s=input.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/(\d),(\d)/g,'$1.$2').replace(/[,!?]/g,' ').replace(/\s+/g,' ').trim().replace(/\.$/,'')
+  .replace(/^(?:prosze |bmw |bimer |hej bmw |czy mozesz |mozesz |poprosze )+/,'').replace(/ (?:prosze|poprosze)$/,'');
+ if(/^(anuluj|stop|nic|niewazne|nic nie zmieniaj|zostaw jak jest|odwolaj|zrezygnuj|przerwij|jednak nie|nie zmieniaj)$/.test(s))return {type:'cancel'};
+ if(/^(cofnij|cofnij zmiane|cofnij ostatnia zmiane|przywroc poprzednie ustawienie|wroc do poprzedniego ustawienia|wroc do poprzednich ustawien|przywroc jak bylo|wroc jak bylo)$/.test(s))return {type:'undo'};
+ if(/^(jeszcze|jeszcze troche|jeszcze raz|powtorz zmiane|tak samo jeszcze raz|jeszcze jeden stopien)$/.test(s)){
+  if(!last||!last.delta)return null;
+  if(s==='jeszcze jeden stopien'&&last.type!=='temp')return null;
+  return {type:last.type,delta:s==='jeszcze jeden stopien'?Math.sign(last.delta):last.delta,zone:last.zone,repeat:true};
+ }
+ if(/^(pomoc|co potrafisz|jakie znasz komendy|pokaz komendy|lista komend|co moge powiedziec)$/.test(s))return {type:'help'};
+ if(/^(jaka jest glosnosc|jaki jest poziom glosnosci|pokaz glosnosc|podaj glosnosc|sprawdz glosnosc|jak glosno gra muzyka)$/.test(s))return {type:'volume',query:true};
+ const audio=s.match(/^(?:(troche|delikatnie|duzo|znacznie) )?(ciszej|glosniej|przycisz|scisz|podglosnij|poglosnij|zwieksz glosnosc|zmniejsz glosnosc|zrob ciszej|zrob glosniej|jest za glosno|za glosno|za cicho|jest za cicho|muzyka jest za glosna|muzyka jest za cicha)(?: muzyke| radio| dzwiek)?(?: o (jeden|dwa|trzy|cztery|piec|[1-5])(?: poziom| poziomy| poziomow| punkty| punktow| punkt)?)?$/);
+ if(audio){
+  if(audio[1]&&audio[3])return null;
+  const step=audio[3]?Number(audio[3])||units.indexOf(audio[3]):!audio[1]?3:/duzo|znacznie/.test(audio[1])?5:1;
+  return {type:'volume',delta:/glosniej|podglosnij|poglosnij|zwieksz|cicho|cicha/.test(audio[2])?step:-step};
+ }
+ const both={type:'temp',zone:'both'};
+ if(/^(zrownaj temperatury|wyrownaj temperatury|skopiuj temperature kierowcy|ustaw jak u kierowcy|ustaw u pasazera tak jak u kierowcy|tak samo jak u kierowcy)$/.test(s))return Object.assign(both,{copy:0});
+ if(/^(skopiuj temperature pasazera|ustaw jak u pasazera|ustaw u kierowcy tak jak u pasazera|tak samo jak u pasazera)$/.test(s))return Object.assign(both,{copy:1});
+ if(/^(zamien temperatury|zamien temperatury miejscami|zamien strefy|zamien ustawienia temperatury)$/.test(s))return Object.assign(both,{swap:true});
+ if(/^(zapamietaj temperatury|zapamietaj temperature|zapisz moje temperatury|zapisz ulubione temperatury)$/.test(s))return Object.assign(both,{save:true});
+ if(/^(przywroc moje temperatury|ustaw ulubione temperatury|przywroc zapamietane temperatury|ustaw moje temperatury)$/.test(s))return Object.assign(both,{recall:true});
+ const pair=s.match(/^(?:ustaw )?(?:kierowca|u kierowcy|dla kierowcy) (.+?) (?:i |a )?(?:pasazer|u pasazera|dla pasazera) (.+)$/);
+ if(pair){
+  const values=pair.slice(1).map(target);
+  return values.every(Number.isFinite)?Object.assign(both,{values}):null;
+ }
+ let p=s,zone='DR';
+ for(const [key,prefix,suffix] of zones){
+  const match=s.match(prefix)||s.match(suffix);
+  if(match){zone=key;p=match[1];break;}
+ }
  const temp={type:'temp',zone};
- const p=phrase.replace(/^(jest |jest mi |mi jest |troche |bardzo )+/,'').replace(/ (mi|tutaj|w aucie)$/,'');
- if(/^(goraco|za cieplo|za goraco|cieplo|chlodniej|zimniej|ochlodz|zrob chlodniej|zrob zimniej|obniz temperature|zmniejsz temperature|schlodz auto|za duszno)$/.test(p))return Object.assign(temp,{delta:-1});
- if(/^(zimno|za zimno|za chlodno|chlodno|cieplej|zrob cieplej|podnies temperature|zwieksz temperature|ogrzej auto|podgrzej)$/.test(p))return Object.assign(temp,{delta:1});
- const m=p.match(/^(?:(?:ustaw |ustaw temperature |klimatyzacja |temperatura |ustaw klimatyzacje )(?:na )?)?(1[89]|2[0-8]|osiemnascie|dziewietnascie|dwadziescia(?: (?:jeden|dwa|trzy|cztery|piec|szesc|siedem|osiem))?)( i pol)?(?: stopni| stopnie| stopien)?$/);
- if(!m)return null;
- const n=Number(m[1])||({osiemnascie:18,dziewietnascie:19}[m[1]]||20+digits.indexOf(m[1].split(' ')[1]||''));
- return Object.assign(temp,{absolute:n+(m[2]?0.5:0)});
+ if(/^(jaka jest temperatura|ile jest ustawione|ile mam ustawione|jaka temperatura jest ustawiona|pokaz temperatury|pokaz temperature|podaj temperature|sprawdz temperature|pokaz ustawienia klimatyzacji|ile stopni jest ustawione)$/.test(p))return Object.assign(temp,{query:true});
+ const preset=p.match(/^(?:ustaw |wlacz )?(?:profil|tryb) (komfort|chlodny|cieply)$/);
+ if(preset)return Object.assign(temp,{absolute:({komfort:22,chlodny:20,cieply:24})[preset[1]]});
+ p=p.replace(/^(?:jest mi |mi jest |jest |mi |mam |bardzo |troche |strasznie |tu |tutaj )+/,'').replace(/(?: mi| tutaj| w aucie| w samochodzie| w kabinie)+$/,'');
+ const n=target(p.replace(/^(?:ustaw temperature|zmien temperature|ustaw klimatyzacje|ustaw klime|klimatyzacja|temperatura|ustaw|chce miec|daj|chce) (?:na )?/,''));
+ if(n!==undefined)return Object.assign(temp,{absolute:n});
+ p=p.replace(/^(?:o )?(poltora|pol|jeden|dwa|trzy|0\.5|1\.5|[123])(?: stopien| stopnie| stopnia| stopni)? (cieplej|chlodniej|zimniej)$/,'$2 o $1');
+ const step=p.match(/(?:^| )(?:o )?(poltora|pol|jeden|dwa|trzy|0\.5|1\.5|[123])(?: stopien| stopnie| stopnia| stopni)?$/);
+ let amount=1;
+ if(step){
+  amount=Number(step[1])||({pol:0.5,poltora:1.5,jeden:1,dwa:2,trzy:3})[step[1]];
+  p=p.slice(0,step.index);
+ }
+ if(!step&&/^(plus|minus|obniz|podnies)$/.test(p))return null;
+ if(/^(goraco|za cieplo|za goraco|cieplo|chlodniej|zimniej|ochlodz|zrob chlodniej|zrob zimniej|obniz temperature|zmniejsz temperature|schlodz auto|za duszno|duszno|parno|schlodz wnetrze|schlodz samochod|ochlodz kabine|daj chlodniej|daj zimniej|chce chlodniej|zejdz z temperatura|temperatura w dol|minus|obniz|zmniejsz ogrzewanie)$/.test(p))return Object.assign(temp,{delta:-amount});
+ if(/^(zimno|za zimno|za chlodno|chlodno|cieplej|zrob cieplej|podnies temperature|zwieksz temperature|ogrzej auto|podgrzej|marzne|zmarzlem|zmarzlam|ogrzewaj|ogrzej wnetrze|ogrzej kabine|ogrzej samochod|daj cieplej|chce cieplej|podkrec ogrzewanie|temperatura w gore|plus|podnies)$/.test(p))return Object.assign(temp,{delta:amount});
+ return null;
 }
 function temperature(raw){
  if(!Number.isInteger(raw))throw Error('Brak odczytu temperatury');
@@ -60,7 +110,11 @@ async function levels(car){
  return pair;
 }
 function equal(a,b){return a.length===b.length&&a.every((v,i)=>v===b[i]);}
+// Kept in memory only, scoped to this service process.
+let favorite=null;
 async function execute(car,cmd,last,guard){
+ guard();
+ if(cmd.type==='help')return {message:'Zimno mi / Ciszej / Pokaz temperatury / Cofnij'};
  const undo=cmd.type==='undo';
  if(undo&&!last)throw Error('Brak ostatniej zmiany');
  const kind=undo?last.type:cmd.type;
@@ -73,16 +127,29 @@ async function execute(car,cmd,last,guard){
   return [info.volume];
  }
  const before=await read();
+ guard();
+ if(cmd.query)return {message:vol?'Glosnosc '+before[0]:'Nastawy: kierowca '+before[0]+' C / pasazer '+before[1]+' C'};
+ if(cmd.save){
+  if(before.some(v=>v<18||v>28))throw Error('Poza zakresem 18 do 28 C');
+  favorite=before.slice();
+  return {message:'Zapamietano '+favorite.join(' / ')+' C do restartu'};
+ }
+ if(cmd.recall&&!favorite)throw Error('Najpierw zapamietaj temperatury');
+ if(cmd.repeat&&(!last||!equal(before,last.after)))throw Error('Ustawienia zmienione recznie');
+ const pair=cmd.recall?favorite:cmd.swap?before.slice().reverse():
+  cmd.copy!==undefined?[before[cmd.copy],before[cmd.copy]]:cmd.values;
  if(undo&&!equal(before,last.after))throw Error('Ustawienia zmienione recznie');
  const after=undo?last.before.slice():before.map((v,i)=>{
   if(!vol&&cmd.zone!=='both'&&cmd.zone!==['DR','PS'][i])return v;
-  const n=cmd.absolute!==undefined?cmd.absolute:v+cmd.delta;
+  const n=pair?pair[i]:cmd.absolute!==undefined?cmd.absolute:v+cmd.delta;
   if(!Number.isFinite(n)||(vol?(n<0||n>100||n>v&&n>60):(n<18||n>28)))throw Error('Poza zakresem');
   return n;
  });
  if(equal(before,after))throw Error('Juz ustawione');
  if(vol){
   if(after[0]>before[0]&&after[0]>60)throw Error('Limit glosnosci');
+  guard();
+  if(!equal(before,await read()))throw Error('Glosnosc zmieniona recznie');
   guard();
   const r=await car.callMethodIfAvailable('audioCmd','setVolume',{sinkID:1,volume:after[0]},1500,guard);
   if(!r.ok)throw Error('Nie potwierdzono glosnosci');

@@ -48,7 +48,7 @@ async function listen(){
   guard();
   if(!await cue('start'))throw Error('Brak sygnalu startu');
   guard();status('Slucham...');
-  await python(['capture.py',stream.hw,wav,'3.8',String(stream.rate),String(stream.hwChannels)],7000,'Brak nagrania z mikrofonu');
+  await python(['capture.py',stream.hw,wav,'5',String(stream.rate),String(stream.hwChannels)],8000,'Brak nagrania z mikrofonu');
  }finally{
   if(route.created)await car.disconnectAudioRoute(route.connId);
  }
@@ -56,7 +56,7 @@ async function listen(){
  return python(['speech.py','recognize'],14000,'Blad rozpoznawania mowy');
 }
 async function run(){
- busy=true;cancelled=false;expires=Date.now()+26000;
+ busy=true;cancelled=false;expires=Date.now()+29000;
  try{
   clearVoice();status('Poczekaj na sygnal');
   for(const [key,method] of [['speechRecognizer','abortRecognition'],['speechPrompter','abortPrompt']]){
@@ -69,6 +69,8 @@ async function run(){
   if(cmd.type==='cancel'){status('Anulowano');return;}
   status('Czekam na potwierdzenie BMW');
   const r=await commands.execute(car,cmd,age>=0&&age<120000?last:null,guard);
+  guard();
+  if(r.message){status(r.message);if(!blocked())await cue('ok');return;}
   last=cmd.type==='undo'?null:Object.assign({time:Date.now()},r);
   status(r.type==='temp'?'Kierowca '+r.after[0]+' C  /  Pasazer '+r.after[1]+' C':'Glosnosc '+r.after[0]);
   if(!blocked())await cue('ok');

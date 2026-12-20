@@ -1,4 +1,4 @@
-# Bimmer Voice PL 0.1.0
+# Bimmer Voice PL 0.2.0
 
 Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Nie został uruchomiony ani sprawdzony w samochodzie. To lokalny zestaw komend po polsku, bez konwersacji z ChatGPT i bez syntezy mowy. Sygnały dźwiękowe i ekran w Lab przekazują wynik.
 
@@ -6,11 +6,13 @@ Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powst
 
 1. Na postoju odśwież źródło BinsterPL/boika na gałęzi mgu-store. Zainstaluj osobno narzędzie **Bimmer Voice PL**. Pakiet wymaga mgu-deploy 0.7.11, mgu-python 1.0.2 oraz mgu-uplink 1.1.1 lub zgodnych nowszych wersji. Nie uruchamiaj równolegle innego zamiennika asystenta.
 2. Zapewnij internet przez MGU Uplink na czas pobrania silnika Vosk i polskiego modelu (około 60 MB). Pliki pobiera osobny proces bez uprawnień roota przez HTTPS z files.pythonhosted.org i alphacephei.com. Przed rozpakowaniem sprawdzane są sumy SHA-256. Po błędzie usługa ponawia przygotowanie po dwóch minutach. Rozpoznawanie działa lokalnie.
-3. Opcjonalnie zaktualizuj BimmerGPT Lab do 0.2.4 i otwórz **Głos i temperatura**. Brak widocznego stanu może oznaczać także ograniczenia dostępu aplikacji do /run. Ekran Lab nie jest wymagany do działania usługi.
-4. Po komunikacie gotowości naciśnij i puść przycisk mikrofonu w ciągu 0,7 s. Dopiero po sygnale powiedz jedno krótkie polecenie. Każda kolejna wypowiedź wymaga nowego naciśnięcia. Dwa sygnały oznaczają zgodny odczyt. Niski dźwięk oznacza błąd lub brak potwierdzenia. Przed powtórzeniem sprawdź panel, bo samochód mógł wykonać polecenie mimo braku odpowiedzi.
+3. Opcjonalnie zaktualizuj BimmerGPT Lab do 0.2.5 i otwórz **Głos i temperatura**. Brak widocznego stanu może oznaczać także ograniczenia dostępu aplikacji do /run. Ekran Lab nie jest wymagany do działania usługi.
+4. Po komunikacie gotowości naciśnij i puść przycisk mikrofonu w ciągu 0,7 s. Dopiero po sygnale powiedz jedno krótkie polecenie. Każda kolejna wypowiedź wymaga nowego naciśnięcia. Dwa sygnały oznaczają obsłużenie polecenia. Po zmianie ustawień wymagany jest zgodny odczyt z BMW. Niski dźwięk oznacza błąd lub brak potwierdzenia. Przed powtórzeniem sprawdź panel, bo samochód mógł wykonać polecenie mimo braku odpowiedzi.
 5. Aby wyłączyć usługę, odinstaluj **Bimmer Voice PL** w MGU Store. Samo zamknięcie lub usunięcie Lab pozostawia usługę aktywną. Usunięcie dodatku nie cofa ustawień klimatyzacji i głośności.
 
 ## Komendy
+
+Bez określenia strony polecenie zmiany temperatury dotyczy kierowcy. Można dopowiedzieć „u pasażera”, „po stronie kierowcy”, „w obu strefach” albo rozpocząć od strefy. Przykładowo „u pasażera cieplej o dwa stopnie”. Pytania o ustawienia wyświetlają wynik na ekranie Głos i temperatura w Lab. Nie ma odpowiedzi mówionej.
 
 | Powiedz | Efekt |
 |---|---|
@@ -20,7 +22,26 @@ Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powst
 | Ciszej / głośniej | Zmiana o 3 jednostki, podgłaśnianie najwyżej do 60 |
 | Jeszcze trochę | Powtórzenie względnej zmiany w ciągu 30 s |
 | Cofnij | Ostatnia potwierdzona zmiana do 2 min, jeśli odczyt nadal się zgadza |
-| Anuluj | Brak nowej zmiany |
+| Anuluj / zostaw jak jest / jednak nie | Brak nowej zmiany |
+| Pół stopnia cieplej / chłodniej o półtora stopnia | +0,5 / −1,5 °C |
+| Podnieś temperaturę o trzy stopnie / minus dwa | +3 / −2 °C |
+| Marznę / ogrzej kabinę / podkręć ogrzewanie | +1 °C |
+| Za duszno / schłodź wnętrze / jest mi za ciepło | −1 °C |
+| Kierowca dwadzieścia jeden pasażer dwadzieścia trzy | Kierowca 21 °C, pasażer 23 °C |
+| Wyrównaj temperatury / ustaw jak u kierowcy | Kopiuje nastawę kierowcy do pasażera jeden raz |
+| Ustaw jak u pasażera | Kopiuje nastawę pasażera do kierowcy jeden raz |
+| Zamień temperatury miejscami | Zamienia nastawy kierowcy i pasażera |
+| Tryb chłodny / tryb komfort / tryb ciepły | Skróty do 20 / 22 / 24 °C bez zmiany trybu jazdy |
+| Zapamiętaj temperatury | Zapisuje obie nastawy do restartu usługi |
+| Przywróć moje temperatury | Ustawia obie zapisane wartości |
+| Pokaż temperatury / jaka jest temperatura | Obie nastawy na ekranie, bez pomiaru temperatury powietrza |
+| Delikatnie ciszej / dużo głośniej | −1 / +5 jednostek |
+| Ścisz radio o pięć / podgłośnij muzykę o dwa | −5 / +2 jednostki głównej głośności |
+| Jaka jest głośność / sprawdź głośność | Poziom na ekranie, gdy dźwięk nie jest wyciszony |
+| Jeszcze jeden stopień | Kontynuuje zmianę względną temperatury o 1 °C w tym samym kierunku |
+| Pomoc / co potrafisz | Podpowiedź na ekranie |
+
+Przy zmianach względnych można podać pół, jeden, półtora, dwa albo trzy stopnie. Głośność można zmieniać o 1–5 jednostek. Dla „jeszcze raz” i „cofnij” bieżące ustawienie musi odpowiadać ostatniemu potwierdzeniu. Odczyty, pomoc i zapis ulubionych nie zastępują ostatniej zmiany.
 
 Zakres wyboru temperatury wynosi 18–28 °C. Cofnięcie odtwarza poprzedni odczyt. Ponowne krótkie naciśnięcie w trakcie rozpoznawania przerywa operację, ale nie odwróci już wysłanej zmiany. Program pomija komendy przy wykrytej rozmowie lub biegu wstecznym. To zależy od dostępności sygnałów. Brak zgodnego formatu Climate2 blokuje zapis temperatury.
 
@@ -28,6 +49,10 @@ Zakres wyboru temperatury wynosi 18–28 °C. Cofnięcie odtwarza poprzedni odcz
 
 Usługa systemowa działa jako root od uruchomienia MGU. Korzysta z wewnętrznych interfejsów BMW, może kolidować z fabrycznym asystentem lub CarPlay i obciążać pamięć podczas ładowania modelu. Po krótkim kliknięciu próbuje przerwać fabryczną sesję głosową. Nie zmienia kodowania przycisku. Długie przytrzymanie nie uruchamia dodatku. Używaj na postoju. Przy braku sygnału nie zakładaj, że nagrywanie się rozpoczęło.
 
-Mikrofon SmartX otwiera się na jedną wypowiedź do 3,8 s. Plik WAV w /run ma ograniczone prawa i jest usuwany po przetworzeniu oraz przy starcie. Status zawiera czas i komunikat, czasem temperaturę lub głośność. Dodatek nie wysyła nagrania ani transkrypcji. Fabryczne usługi BMW mogą działać niezależnie.
+Mikrofon SmartX otwiera się na jedną wypowiedź do 5 s. Plik WAV w /run ma ograniczone prawa i jest usuwany po przetworzeniu oraz przy starcie. Status zawiera czas i komunikat, czasem temperaturę lub głośność. Dodatek nie wysyła nagrania ani transkrypcji. Fabryczne usługi BMW mogą działać niezależnie.
 
 Kod adaptowany z [BMW Voice](https://github.com/marilykinson-glitch/bmw-voice/tree/7e7a4e83cbc6c1dd8616a1b67ce83223e71f34b6/tools/bmw-voice). Zobacz NOTICE i LICENSE. Silnik [Vosk 0.3.45](https://pypi.org/project/vosk/0.3.45/) i [model vosk-model-small-pl-0.22](https://alphacephei.com/vosk/models) pobierane osobno.
+
+## Testy lokalne
+
+W katalogu voice-pl uruchom `node test.js`. Zestaw obejmuje 92 przypadki analizy tekstu, symulowane naciśnięcia przycisku, dwie skale Climate2, głośność, ograniczenia i brak potwierdzenia zapisu. Nie korzysta z samochodu, nagrań ani modelu Vosk. Nie potwierdza jakości rozpoznawania mowy ani zgodności sprzętowej.

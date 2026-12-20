@@ -1,0 +1,85 @@
+'use strict';
+const assert=require('assert').strict;
+const {parse,execute}=require('./commands');
+let count=0;
+function check(value,expected){assert.deepStrictEqual(value,expected);count++;}
+const temp=(delta,zone='DR')=>({type:'temp',zone,delta});
+for(const [phrase,cmd] of [
+ ['Gorąco mi!',temp(-1)],['jest mi za zimno',temp(1)],['Marznę',temp(1)],
+ ['pół stopnia cieplej',temp(.5)],['u pasażera chłodniej o dwa stopnie',temp(-2,'PS')],
+ ['podnieś temperaturę o trzy stopnie',temp(3)],['minus dwa',temp(-2)],
+ ['chłodniej o półtora stopnia',temp(-1.5)],['proszę ogrzej kabinę w obu strefach',temp(1,'both')],
+ ['kierowca dwadzieścia jeden pasażer dwadzieścia trzy',{type:'temp',zone:'both',values:[21,23]}],
+ ['ustaw dwadzieścia jeden i pół w obu strefach',{type:'temp',zone:'both',absolute:21.5}],
+ ['ustaw temperaturę na 22,5 u pasażera',{type:'temp',zone:'PS',absolute:22.5}],
+ ['tryb komfort w obu strefach',{type:'temp',zone:'both',absolute:22}],
+ ['delikatnie ciszej',{type:'volume',delta:-1}],['głośniej',{type:'volume',delta:3}],
+ ['ścisz radio o pięć',{type:'volume',delta:-5}],['podgłośnij muzykę o dwa',{type:'volume',delta:2}],
+ ['dużo głośniej',{type:'volume',delta:5}],['anuluj',{type:'cancel'}],
+ ['jeszcze raz',null],['nie podgłośnij',null],['nie jest mi zimno',null],
+ ['ustaw 28 i pół',null],['ustaw 17',null],['głośniej o sześć',null],['',null],
+ ['kierowca 23 pasażer 40',null],['cofnij i podgłośnij',null],['gorąco mi albo zimno',null]
+]){
+ try{check(parse(phrase),cmd);}catch(e){console.error(phrase);throw e;}
+}
+for(const [suffix,zone] of [['','DR'],[' u pasażera','PS'],[' w obu strefach','both']]){
+ for(let v=18;v<=28;v+=.5)check(parse('ustaw '+v+' stopni'+suffix),{type:'temp',absolute:v,zone});
+}
+console.log('Parser OK',count);
+async function simulate(offset){
+ let state=[21,22],volume=35,writes=0,ignore=false;
+ const members=['operationTemperatureTargetDR','operationTemperatureTargetPS','other'].map(name=>({name,dataRef:'idle'}));
+ const car={
+  db:{interfaces:{c:{fields:{operationAirConditioningFront:{setter:{id:1},dataRef:'front'}}}},datatypes:{front:{members},idle:{items:{NO_CHANGE:0}}}},
+  proxyIfaceMap:{climate:'c'},nativeTick:async f=>f(),isProxyAvailable:async()=>true,
+  getLiveMainSinkInfo:async()=>({volume,muted:false}),
+  callMethodIfAvailable:async(k,m,args,ms,guard)=>{guard();check(m,'setVolume');volume=args.volume;writes++;return {ok:true};},
+  proxies:{climate:{
+   getValue:async name=>{const z=name.includes('DR')?'DR':'PS';return {['temperatureTarget'+z+'IHKA']:(state[z==='DR'?0:1]-offset)*2};},
+   setValue:async(name,packet)=>{check(name,'operationAirConditioningFront');check(packet.other,'NO_CHANGE');writes++;
+    if(!ignore)state=['DR','PS'].map(z=>packet['operationTemperatureTarget'+z]/2+offset);}
+  }}
+ };
+ const run=(s,last,guard=()=>{})=>execute(car,parse(s,last),last,guard);
+ await run('zapamiętaj temperatury');await run('pokaż temperatury');await run('jaka jest głośność');await run('pomoc');check(writes,0);
+ let last=await run('zimno mi');check(state,[22,22]);
+ last=await run('jeszcze trochę',last);check(state,[23,22]);
+ await run('cofnij',last);check(state,[22,22]);
+ await run('kierowca 19 pasażer 24');check(state,[19,24]);
+ await run('zamień temperatury');check(state,[24,19]);
+ await run('wyrównaj temperatury');check(state,[24,24]);
+ await run('przywróć moje temperatury');check(state,[21,22]);
+ await run('ustaw jak u pasażera');check(state,[22,22]);
+ await run('pół stopnia chłodniej u pasażera');check(state,[22,21.5]);
+ last=await run('ścisz radio o pięć');check(volume,30);
+ volume=59;const old=writes;
+ await assert.rejects(run('cofnij',last),/recznie/);
+ await assert.rejects(run('jeszcze raz',last),/recznie/);
+ await assert.rejects(run('głośniej'),/zakresem/);
+ await assert.rejects(run('zimno mi',null,()=>{throw Error('blocked');}),/blocked/);
+ state=[28,20];await assert.rejects(run('cieplej'),/zakresem/);check(writes,old);
+ ignore=true;await assert.rejects(run('chłodniej'),/panelu/);check(writes,old+1);
+ console.log('Simulated Climate2 and volume OK, offset',offset);
+}
+simulate(0).then(()=>simulate(16)).catch(e=>{console.error(e);process.exitCode=1;});
+
+// Exercise the actual button handler with a fake clock and no hardware access.
+const vm=require('vm'),fs=require('fs');
+const source=fs.readFileSync(__dirname+'/voice.js','utf8');
+const sandbox={now:10000,hits:0,car:{state:{}},ready:true,busy:false,cool:0,down:0};
+sandbox.Date={now:()=>sandbox.now};
+sandbox.blocked=()=>sandbox.car.state.callActive||sandbox.car.state.reverse;
+sandbox.run=async()=>{sandbox.hits++;};
+vm.runInNewContext(source.slice(source.indexOf('function button('),source.indexOf('async function main(')),sandbox);
+function press(duration,v=1,release=0){
+ sandbox.button(v);sandbox.now+=duration;sandbox.button(release);sandbox.now+=800;
+}
+press(120);assert.equal(sandbox.hits,1);
+press(5);press(900);press(100,2);press(120,255);assert.equal(sandbox.hits,1);
+sandbox.car.state.callActive=true;press(110);sandbox.car.state.callActive=false;
+sandbox.car.state.reverse=true;press(100);sandbox.car.state.reverse=false;
+sandbox.ready=false;press(115);sandbox.ready=true;assert.equal(sandbox.hits,1);
+press(115,{key:'GEDRUECKT'},{key:'NICHT_GEDRUECKT'});assert.equal(sandbox.hits,2);
+sandbox.busy=true;sandbox.child=null;sandbox.cancelled=false;press(160);
+assert.equal(sandbox.cancelled,true);assert.equal(sandbox.hits,2);
+console.log('Simulated steering button OK');
