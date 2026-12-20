@@ -2,7 +2,7 @@
   "id": "bimmer-voice-pl",
   "kind": "tool",
   "title": "Bimmer Voice PL",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Eksperymentalna usługa root. Polskie komendy, dwie strefy, profile temperatury i głośność. Wymaga pobrania modelu.",
   "mguHmi": [
     "ID7"

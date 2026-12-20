@@ -66,7 +66,7 @@ simulate(0).then(()=>simulate(16)).catch(e=>{console.error(e);process.exitCode=1
 // Exercise the actual button handler with a fake clock and no hardware access.
 const vm=require('vm'),fs=require('fs');
 const source=fs.readFileSync(__dirname+'/voice.js','utf8');
-const sandbox={now:10000,hits:0,car:{state:{}},ready:true,busy:false,cool:0,down:0};
+const sandbox={status:s=>{sandbox.message=s;},now:10000,hits:0,car:{state:{}},ready:true,busy:false,cool:0,down:0};
 sandbox.Date={now:()=>sandbox.now};
 sandbox.blocked=()=>sandbox.car.state.callActive||sandbox.car.state.reverse;
 sandbox.run=async()=>{sandbox.hits++;};
@@ -82,6 +82,17 @@ sandbox.ready=false;press(115);sandbox.ready=true;assert.equal(sandbox.hits,1);
 press(115,{key:'GEDRUECKT'},{key:'NICHT_GEDRUECKT'});assert.equal(sandbox.hits,2);
 sandbox.busy=true;sandbox.child=null;sandbox.cancelled=false;press(160);
 assert.equal(sandbox.cancelled,true);assert.equal(sandbox.hits,2);
+sandbox.busy=false;sandbox.cancelled=false;
+sandbox.button('PTT_KURZ_GEDRUECKT');sandbox.button('PTT_KURZ_GEDRUECKT');sandbox.button(0);
+assert.equal(sandbox.hits,3);
+sandbox.now+=800;press(240,{statusPTTButton1:{value:'1'},extra:3},'0');
+assert.equal(sandbox.hits,4);
+press(200,'PTT_TASTER_EIN','PTT_TASTER_AUS');assert.equal(sandbox.hits,5);
+press(300,'NOT_PRESSED','IDLE');press(200,'LONG_PRESS','IDLE');
+sandbox.now+=5000;sandbox.dialog('ACTIVE');assert.match(sandbox.message,/M10/);
+assert.equal(sandbox.hits,5);
+sandbox.car.state.callActive=true;sandbox.button('SHORT_PRESS');assert.match(sandbox.message,/M14/);
+assert.equal(sandbox.hits,5);
 console.log('Simulated steering button OK');
 
 // Startup must survive late providers, optional generator errors and alternate key spelling.
@@ -123,3 +134,24 @@ async function startupChecks(){
  console.log('Startup, delayed services and PTT subscription OK');
 }
 startupChecks().catch(e=>{console.error(e);process.exitCode=1;});
+
+// No microphone or native BMW calls: simulate a late audio route and missing start cue.
+async function sessionTest(){
+ const events=[];
+ let routes=0;
+ const ctx={setTimeout,Date,stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
+  status:s=>events.push(s),clearVoice:()=>{},cue:async name=>{events.push(name);return false;},
+  python:()=>{events.push('unexpected capture');},car:{
+   callMethodIfAvailable:async(key,method)=>events.push(method),
+   connectAudioRoute:async()=>++routes===1?null:{created:true,connId:7},
+   disconnectAudioRoute:async id=>events.push(id)
+  }};
+ vm.runInNewContext(source.slice(source.indexOf('async function listen('),source.indexOf('function button(')),ctx);
+ await ctx.run();
+ assert.equal(routes,2);
+ assert(events.includes('abortPrompt')&&events.includes('abortRecognition')&&events.includes('abort'));
+ assert(events.includes(7)&&events.includes('M22 Brak sygnalu startu'));
+ assert(!events.includes('unexpected capture'));
+ console.log('OEM prompt, audio retry and no capture without cue OK');
+}
+sessionTest().catch(e=>{console.error(e);process.exitCode=1;});

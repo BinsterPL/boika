@@ -1,4 +1,4 @@
-# Bimmer Voice PL 0.2.2
+# Bimmer Voice PL 0.2.3
 
 Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Nie został uruchomiony ani sprawdzony w samochodzie. To lokalny zestaw komend po polsku, bez konwersacji z ChatGPT i bez syntezy mowy. Sygnały dźwiękowe i ekran w Lab przekazują wynik.
 
@@ -11,6 +11,15 @@ Jeśli wersja 0.2.0 zgłasza brak mgu-uplink 1.1.1, odśwież źródło i wybier
 3. Opcjonalnie zaktualizuj BimmerGPT Lab do 0.2.5 i otwórz **Głos i temperatura**. Brak widocznego stanu może oznaczać także ograniczenia dostępu aplikacji do /run. Ekran Lab nie jest wymagany do działania usługi.
 4. Po komunikacie gotowości naciśnij i puść przycisk mikrofonu w ciągu 0,7 s. Dopiero po sygnale powiedz jedno krótkie polecenie. Każda kolejna wypowiedź wymaga nowego naciśnięcia. Dwa sygnały oznaczają obsłużenie polecenia. Po zmianie ustawień wymagany jest zgodny odczyt z BMW. Niski dźwięk oznacza błąd lub brak potwierdzenia. Przed powtórzeniem sprawdź panel, bo samochód mógł wykonać polecenie mimo braku odpowiedzi.
 5. Aby wyłączyć usługę, odinstaluj **Bimmer Voice PL** w MGU Store. Samo zamknięcie lub usunięcie Lab pozostawia usługę aktywną. Usunięcie dodatku nie cofa ustawień klimatyzacji i głośności.
+
+## Naciśnięcie MIC w wersji 0.2.3
+
+Na postoju naciśnij przycisk na około 0,3 s i puść. Mów dopiero po sygnale dodatku. Fabryczny komunikat BMW może nadal być widoczny. Aplikacja podejmuje dwie ograniczone czasowo próby przerwania fabrycznej sesji po krótkim kliknięciu. Sam dialog BMW nie uruchamia mikrofonu.
+
+- M10 oznacza wykrycie dialogu BMW bez potwierdzonego kliknięcia. M11 oznacza wciśnięcie, M12 nieprawidłowy czas, M13 nieznany sygnał, M16 brak puszczenia.
+- M14 i M15 oznaczają blokadę podczas wykrytej rozmowy lub cofania.
+- M21 oznacza brak toru mikrofonu, M22 brak sygnału startu, M23 brak nagrania, M24 błąd rozpoznawania.
+- Jeżeli po naciśnięciu cały czas widać „Gotowy”, dodatek mógł nie otrzymać zdarzenia. Wróć do ekranu Głos i temperatura po zamknięciu fabrycznego okna.
 
 ## Stan po uruchomieniu
 

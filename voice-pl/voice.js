@@ -2,7 +2,7 @@
 const fs=require('fs'),cp=require('child_process');
 const mic=require('./mic'),prepare=require('./models'),commands=require('./commands');
 const dir='/run/bimmer-voice-pl/',wav=dir+'voice.wav';
-const car=new (require('./bus').CarController)({button});
+const car=new (require('./bus').CarController)({button,dialog});
 let ready=false,busy=false,down=0,cool=0,last=null,stream,child,expires=0;
 let message='Uruchamiam',cancelled=false;
 function status(s){
@@ -42,25 +42,39 @@ function python(args,timeout,reason){
 }
 async function listen(){
  guard();
- const route=await car.connectAudioRoute(stream.amRoute);
- if(!route)throw Error('Brak toru mikrofonu');
+ status('MIC wykryty. Lacze mikrofon');
+ let route=await car.connectAudioRoute(stream.amRoute);
+ if(!route){
+  await new Promise(resolve=>setTimeout(resolve,300));guard();
+  route=await car.connectAudioRoute(stream.amRoute);
+ }
+ if(!route)throw Error('M21 Brak toru mikrofonu');
  try{
   guard();
-  if(!await cue('start'))throw Error('Brak sygnalu startu');
+  if(!await cue('start'))throw Error('M22 Brak sygnalu startu');
   guard();status('Slucham...');
-  await python(['capture.py',stream.hw,wav,'5',String(stream.rate),String(stream.hwChannels)],8000,'Brak nagrania z mikrofonu');
+  await python(['capture.py',stream.hw,wav,'5',String(stream.rate),String(stream.hwChannels)],8000,'M23 Brak nagrania z mikrofonu');
  }finally{
   if(route.created)await car.disconnectAudioRoute(route.connId);
  }
  status('Rozpoznaje polecenie');
- return python(['speech.py','recognize'],14000,'Blad rozpoznawania mowy');
+ return python(['speech.py','recognize'],14000,'M24 Blad rozpoznawania mowy');
 }
 async function run(){
  busy=true;cancelled=false;expires=Date.now()+29000;
  try{
-  clearVoice();status('Poczekaj na sygnal');
-  for(const [key,method] of [['speechRecognizer','abortRecognition'],['speechPrompter','abortPrompt']]){
-   guard();await car.callMethodIfAvailable(key,method,{},600,guard);
+  clearVoice();status('MIC wykryty. Poczekaj na sygnal');
+  // Only after a confirmed short press. The factory prompt can start later.
+  const started=Date.now();
+  for(const delay of [0,220]){
+   const remaining=started+delay-Date.now();
+   if(remaining>0)await new Promise(r=>setTimeout(r,remaining));
+   if(Date.now()-started>650)break;
+   for(const [key,method] of [['speechPrompter','abortPrompt'],['voicePrompt','abort'],['speechRecognizer','abortRecognition']]){
+    guard();
+    if(Date.now()-started>650)break;
+    await car.callMethodIfAvailable(key,method,{},250,guard);
+   }
   }
   const input=await listen();clearVoice();guard();
   const age=last?Date.now()-last.time:Infinity;
@@ -80,19 +94,60 @@ async function run(){
  }finally{clearVoice();busy=false;cool=Date.now()+650;}
 }
 function button(v){
- if(v&&typeof v==='object')v=v[Object.keys(v)[0]];
- const s=String(v).toUpperCase(),now=Date.now();
- if(!ready||blocked()||now<cool||/INVALID|UNGUELTIG|RESERVIERT|LANG|LONG/.test(s)){down=0;return;}
- const release=v===false||v===0||v===2||/NICHT|BERUEHRT|RELEASE|LOSGELASSEN|IDLE|INACTIVE/.test(s);
- if(!release&&(v===true||v===1||/GEDRUECKT|BETAETIGT|PRESSED|KURZ/.test(s))){if(!down)down=now;return;}
+ for(let i=0;i<3&&v&&typeof v==='object';i++){
+  const keys=Object.keys(v);
+  const key=['statusPTTButton1','value','state','status'].find(k=>keys.includes(k));
+  v=key?v[key]:keys.length===1?v[keys[0]]:undefined;
+ }
+ const s=String(v).trim().toUpperCase(),now=Date.now();
+ if(!ready||now<cool){down=0;return;}
+ if(/INVALID|UNGUELTIG|UNBEFUELLT|RESERVIERT|^(3|15|255)$/.test(s)){down=0;return;}
+ const release=/^(0|FALSE|2|OFF)$|NICHT|BERUEHRT|RELEASE|LOSGELASSEN|IDLE|INACTIVE|NOT_PRESSED|KEINE|_AUS$/.test(s);
+ const long=/LANG|LONG/.test(s);
+ const click=!release&&!long&&/KURZ|SHORT_PRESS|SHORT_CLICK|^SHORT$/.test(s);
+ const press=!release&&!long&&/^(1|TRUE|ON|DOWN)$|GEDRUECKT|BETAETIGT|PRESSED|(^|_)(EIN|ACTIVE)$/.test(s);
+ if(long){down=0;return;}
+ if(!release&&!click&&!press){
+  if(!busy&&!down)status('M13 Nieznany sygnal MIC '+s.replace(/[^A-Z0-9_]/g,'').slice(-23));
+  return;
+ }
+ if(blocked()){
+  down=0;
+  if(!release&&!busy)status(car.state.callActive?'M14 MIC zablokowany - rozmowa':'M15 MIC zablokowany - wsteczny');
+  return;
+ }
+ if(press&&!click){
+  if(!down||now-down>3000){
+   down=now;
+   if(!busy)status('M11 MIC wykryty. Pusc przycisk');
+  }
+  return;
+ }
+ if(!click&&!down)return;
  const ms=now-down;down=0;
- if(!release||ms<30||ms>700)return;
+ if(!click&&(ms<30||ms>700)){
+  if(!busy)status('M12 Nacisnij MIC na 0.2 do 0.5 s');
+  return;
+ }
+ cool=now+450;
+ lastTap=now;
  if(busy){cancelled=true;if(child)child.kill('SIGKILL');return;}
  run().catch(()=>process.exit(1));
+}
+let lastTap=0;
+function dialog(v){
+ // A BMW speech dialog may also be started by another source. Never record on it.
+ if(!ready||busy||down||blocked()||Date.now()-lastTap<4500)return;
+ if(/^(ACTIVE|LISTENING|RECOGNIZING|STARTED|RUNNING|DIALOG_ACTIVE)$/.test(String(v).toUpperCase()))
+  status('M10 Dialog BMW. Brak klikniecia MIC');
 }
 async function main(){
  clearVoice();tone('start',740,1);tone('ok',960,2);tone('error',330,1);
  setInterval(()=>status(message),8000);
+ setInterval(()=>{
+  if(!busy&&down&&Date.now()-down>1600&&message.indexOf('M11')===0)
+   status('M16 MIC bez sygnalu puszczenia');
+ },400);
  setInterval(()=>{if(busy&&blocked()&&!cancelled){cancelled=true;if(child)child.kill('SIGKILL');}},150);
  for(;;){
   try{
@@ -117,7 +172,7 @@ async function main(){
    const state=await availability(car);
    if(!busy&&previous!==state){
     previous=state;down=0;ready=state==='full'||state==='audio';
-    status(state==='full'?'Gotowy. Nacisnij krotko mikrofon':
+    status(state==='full'?'0.2.3 Gotowy. Nacisnij MIC na 0.3 s':
       state==='audio'?'Gotowy - tylko audio. Brak Climate2':names[state]+' - czekam na iDrive');
    }
   }

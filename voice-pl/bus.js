@@ -476,6 +476,9 @@ class CarController {
         addBinding('audioCmd','org.genivi.am.commandinterface.CommandControl',['listOfMainConnections'],
           ['connect','disconnect','getListMainSinks','setVolume'],null,'1');
         addBinding('mediaOverlay','de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer',[],['playFile'],null,'OapGenericOverlay');
+        addBinding('voicePrompt','de.bmw.infotainment.speech.voiceprompt.VoicePrompt',[],['abort']);
+        addBinding('speechDialog','de.bmw.infotainment.speech.dialog.Dialog',['dialogState'],[],
+          (f,v,initial)=>{if(!initial && this.opts.dialog)this.opts.dialog(v);},'HMISpeechHU');
         addBinding('speechRecognizer','de.bmw.infotainment.speech.recognizer.Recognizer',[],['abortRecognition'],null,'PALSpeechHU');
         addBinding('speechPrompter','de.bmw.infotainment.speech.prompter.Prompter',[],['abortPrompt'],null,'PALSpeechHU');
         const mergedProxies = {};
