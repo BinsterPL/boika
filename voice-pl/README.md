@@ -1,6 +1,12 @@
-# Bimmer Voice PL 0.3.0
+# Bimmer Voice PL 0.3.1
 
-Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Wersja 0.3.0 wymaga jeszcze weryfikacji w samochodzie. Rozpoznaje lokalne komendy i odczytuje wyniki po polsku. Nie prowadzi swobodnej rozmowy z ChatGPT.
+Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Wersja 0.3.1 wymaga jeszcze weryfikacji w samochodzie. Rozpoznaje lokalne komendy i odczytuje wyniki po polsku. Nie prowadzi swobodnej rozmowy z ChatGPT.
+
+## Przyciszanie muzyki w 0.3.1
+
+Przed sygnałem MIC usługa próbuje obniżyć główną głośność do około 32% poprzedniej wartości, co najmniej do poziomu 6. Wymaga jednego rozpoznanego odtwarzacza w trakcie odtwarzania i potwierdzonego braku wyciszenia przy głośności 11–60. Jeśli iDrive nie udostępnia tych danych, nasłuch działa bez przyciszenia. Jeśli sygnał i muzyka korzystają z tej samej regulacji, sygnał też może być cichszy.
+
+Po odpowiedzi usługa sprawdza źródło i poziom ponownie. Przykładowo 35 spada do 11 i wraca do 35, a po „ciszej” do 32. Po ręcznej zmianie poziomu, pauzie, zmianie źródła, rozpoczęciu rozmowy, włączeniu wstecznego lub utracie odczytu muzyka może pozostać cicha. Wtedy ustaw głośność pokrętłem.
 
 ## Nowości w 0.3.0
 
@@ -41,7 +47,7 @@ Jeśli wersja 0.2.0 zgłasza brak mgu-uplink 1.1.1, odśwież źródło i wybier
 
 Wersja 0.2.4 korzysta z narzędzia Renderer (mgu-render) lub zgodnego renderd. Bez niego sterowanie działa jak wcześniej, ale okno nie pojawi się. W Lab może wtedy być widoczny komunikat „Brak okna”. Przy krótkim kliknięciu dodatek próbuje zamknąć okno dialogu mowy BMW, jeśli oprogramowanie udostępnia odpowiednią metodę bez parametrów. Fabryczny komunikat może nadal się pojawić.
 
-Dwutonowy sygnał startowy jest mocniejszy. Głośność muzyki pozostaje bez zmian. Mów po drugim tonie. Karta pokazuje stan nasłuchu, rozpoznaną wypowiedź i wynik przez około 6 sekund po odpowiedzi. Wynik zmiany zawiera wartości potwierdzone odczytem. Tekst wypowiedzi mogą zobaczyć pasażerowie. Nie trafia do pliku statusu. Karta nie przejmuje dotyku.
+Dwutonowy sygnał startowy jest mocniejszy. Mów po drugim tonie. Karta pokazuje stan nasłuchu, rozpoznaną wypowiedź i wynik przez około 6 sekund po odpowiedzi. Wynik zmiany zawiera wartości potwierdzone odczytem. Tekst wypowiedzi mogą zobaczyć pasażerowie. Nie trafia do pliku statusu. Karta nie przejmuje dotyku.
 
 ## Naciśnięcie MIC
 

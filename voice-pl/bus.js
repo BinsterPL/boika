@@ -264,6 +264,7 @@ class CarController {
   this.opts=Object.assign({catalogPath:CATALOG_PATH,someipPath:SOMEIP_PATH},opts);
   this.state={liveCar:false,callActive:false,reverse:false,media:{}};
   this._nativeChain=Promise.resolve();this._overlayChain=Promise.resolve();
+  this.players=Object.create(null);this.musicEpoch=0;
   this.proxies={};this.availability={};this.proxyIfaceMap={};this.phone=false;this.projected=false;
  }
     log(msg) {
@@ -382,6 +383,11 @@ class CarController {
     }
 
 
+    activeMusic(){
+        const active=Object.keys(this.players).filter(k=>this.players[k]);
+        return active.length===1?active[0]:null;
+    }
+
     async getLiveMainSinkInfo(timeoutMs) {
         if (!(await this.isProxyAvailable('audioCmd'))) return null;
         try {
@@ -393,7 +399,8 @@ class CarController {
                     const muted = list[i].muteState === 1 || muteRaw === 'MS_MUTED' || muteRaw === 'MUTED';
                     this.state.media.volumePercent = list[i].volume;
                     this.state.media.muted = muted;
-                    return { volume: list[i].volume, muted };
+                    const knownMute=muted||list[i].muteState===2||muteRaw==='MS_UNMUTED'||muteRaw==='UNMUTED';
+                    return { volume: list[i].volume, muted, knownMute };
                 }
             }
         } catch (e) {}
@@ -532,6 +539,26 @@ class CarController {
             }
         }
 
+        // Keep playerState bindings separate from the original overlay proxy.
+        const media='de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
+        const fd=slimInterfaces[media]&&slimInterfaces[media].fields&&slimInterfaces[media].fields.playerState;
+        if(fd&&fd.getter&&fd.notifier){
+            try{
+                const config=gen.generate(db,{proxies:{[media]:{instances:'*',attributes:{playerState:'rs'}}},services:{}})||{};
+                const cfg=config[media]||config[media.replace(/\./g,'_')];
+                const instances=Object.keys((cfg&&cfg.instances)||{});
+                const allowed=instances.filter(id=>/^(CarPlayMedia|ExternalDeviceBtA|AndroidAutoProjected|OapGenericMedia|Tuner\w*|UsbMedia\w*|InternalMedia\w*)$/.test(id)).slice(0,9);
+                for(const id of allowed){
+                    const key='music_'+id;
+                    const onField=(field,value)=>{
+                        const playing=require('./duck').playing(value);
+                        if(playing!==!!this.players[key])this.musicEpoch++;
+                        this.players[key]=playing;
+                    };
+                    bindings.push({key,ifaceName:media,instanceHint:id,onField,resolvedAttrs:{playerState:'rs'},musicConfig:cfg});
+                }
+            }catch(e){this.log('Music state unavailable');}
+        }
         this.db = { datatypes: db.datatypes, interfaces: slimInterfaces };
         // Isolate optional interfaces. Some ID7 generators use underscore-separated keys.
         for (const b of bindings) {
@@ -539,8 +566,8 @@ class CarController {
             const entry = mergedProxies[iface];
             const fail = reason => { this.failure[b.key] = reason; };
             if (!entry) { fail('brak w katalogu'); continue; }
-            let cfg;
-            try {
+            let cfg=b.musicConfig;
+            if(!cfg)try {
                 const generated = gen.generate(db, {proxies:{[iface]:Object.assign({},entry,{
                     instances:b.instanceHint || '*' 
                 })},services:{}}) || {};
@@ -564,6 +591,7 @@ class CarController {
             if (typeof px.subscribeToAvailability === 'function') {
                 await this.nativeTick(()=>px.subscribeToAvailability(up=>{
                     this.availability[b.key] = !!up;
+                    if(!up&&b.musicConfig)b.onField('playerState',null);
                     if (up && b.onField) {
                         for (const f of Object.keys(b.resolvedAttrs)) {
                             if (b.resolvedAttrs[f].includes('r')) {

@@ -159,6 +159,7 @@ async function sessionTest(){
  const ctx={setTimeout,Date,show:()=>{},respond:async()=>{},replies:{failure:s=>s},message:'',stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
   status:s=>events.push(s),clearVoice:()=>{},cue:async name=>{events.push(name);return false;},
   python:()=>{events.push('unexpected capture');},car:{
+   music:{begin:async()=>events.push('quiet'),finish:async()=>{events.push('restore');return true;}},
    closeSpeechDialog:async()=>events.push('closeDialog'),
    callMethodIfAvailable:async(key,method)=>events.push(method),
    connectAudioRoute:async()=>++routes===1?null:{created:true,connId:7},
@@ -170,6 +171,8 @@ async function sessionTest(){
  assert(events.includes('closeDialog')&&events.includes('abortPrompt')&&events.includes('abortRecognition')&&events.includes('abort'));
  assert(events.includes(7)&&events.includes('M22 Brak sygnalu startu'));
  assert(!events.includes('unexpected capture'));
+ assert(events.indexOf('quiet')>=0&&events.indexOf('quiet')<events.indexOf('start'));
+ assert.equal(events[events.length-1],'restore');
  console.log('OEM prompt, audio retry and no capture without cue OK');
 }
 sessionTest().catch(e=>{console.error(e);process.exitCode=1;});
@@ -254,3 +257,35 @@ try{
 for(const phrase of ['zimno mi i nie ścisz radia','ciszej i głośniej','cofnij i zimno mi','wyłącz odpowiedzi głosowe i ciszej','gorąco mi i otwórz drzwi'])assert.equal(parse(phrase),null,phrase);
 assert.equal(parse('powtórz odpowiedź').type,'replay');
 console.log('Preferences restart, range checks and negative commands OK');
+
+async function musicTests(){
+ const {Music,playing}=require('./duck');
+ assert(playing({state:'PLAYING'}));assert(playing('PLAYER_STATE_PLAY'));
+ for(const v of ['PAUSED','STOPPED','NOT_PLAYING','PLAYBACK_PAUSED',0,null])assert(!playing(v));
+ let volume=35,muted=false,active='music_CarPlayMedia',writes=[];
+ const car={state:{},activeMusic:()=>active,musicEpoch:1,proxies:{music_CarPlayMedia:{getValue:async()=>({state:'PLAYING'})}},
+  nativeTick:fn=>fn(),isProxyAvailable:async()=>true,
+  getLiveMainSinkInfo:async()=>({volume,muted,knownMute:true}),
+  callMethodIfAvailable:async(k,m,p,t,check)=>{check();volume=p.volume;writes.push(volume);return {ok:true};}};
+ const music=car.music=new Music(car);
+ const begin=()=>music.begin(()=>{}),end=()=>music.finish(()=>false);
+ const run=(s,last)=>execute(car,parse(s,last),last,()=>{});
+ await begin();assert.equal(volume,11);
+ assert.equal((await run('jaka jest głośność')).values[0],35);
+ assert(await end());assert.deepStrictEqual(writes,[11,35]);
+ await begin();
+ const less=await run('ciszej');assert.equal(volume,11);assert(less.pending);
+ assert(await end());assert.equal(volume,32);
+ await begin();await run('cofnij',less);assert(await end());assert.equal(volume,35);
+ await begin();await run('głośniej');await music.finish(()=>true);assert.equal(volume,35);
+ await begin();volume=18;assert.equal(await end(),false);assert.equal(volume,18);
+ await begin();car.musicEpoch++;assert.equal(await end(),false);assert.equal(volume,6);
+ volume=35;await begin();muted=true;assert.equal(await end(),false);assert.equal(volume,11);
+ writes=[];volume=35;await begin();await end();muted=false;
+ car.state.reverse=true;await begin();car.state.reverse=false;
+ car.state.callActive=true;await begin();car.state.callActive=false;
+ volume=8;await begin();volume=35;active=null;await begin();
+ assert.deepStrictEqual(writes,[]);
+ console.log('Music attenuation, restoration, volume commands, knob, mute, pause, source and call guards OK');
+}
+musicTests().catch(e=>{console.error(e);process.exitCode=1;});

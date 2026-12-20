@@ -191,7 +191,8 @@ async function execute(car,cmd,last,guard,planOnly){
  const vol=kind==='volume';
  async function read(){
   if(!vol)return (await levels(car)).map(v=>v.c);
-  const info=await car.getLiveMainSinkInfo();
+  const rawInfo=await car.getLiveMainSinkInfo();
+  const info=car.music?await car.music.original(rawInfo):rawInfo;
   if(!info||!Number.isInteger(info.volume)||info.muted||info.volume<0||info.volume>100)throw Error('Brak skali glosnosci');
   return [info.volume];
  }
@@ -225,6 +226,11 @@ async function execute(car,cmd,last,guard,planOnly){
   guard();
   if(!equal(before,await read()))throw Error('Glosnosc zmieniona recznie');
   guard();
+  if(car.music&&car.music.session){
+   // The music stays low until speech finishes. No success is announced here.
+   car.music.session.pending=after[0];
+   return {type:kind,before,after,delta:undo?null:cmd.delta,pending:true};
+  }
   const r=await car.callMethodIfAvailable('audioCmd','setVolume',{sinkID:1,volume:after[0]},1500,guard);
   if(!r.ok)throw Error('Nie potwierdzono glosnosci');
  }else{

@@ -2,8 +2,8 @@
   "id": "bimmer-voice-pl",
   "kind": "tool",
   "title": "Bimmer Voice PL",
-  "version": "0.3.0",
-  "description": "Polski asystent offline. Dwie komendy, trwałe profile klimatyzacji i tempo głosu. Eksperymentalna usługa root.",
+  "version": "0.3.1",
+  "description": "Polski asystent offline. Automatyczne przyciszanie muzyki na czas polecenia i odpowiedzi. Eksperymentalna usługa root.",
   "mguHmi": [
     "ID7"
   ],
@@ -85,6 +85,10 @@
     },
     {
       "path": "preferences.js",
+      "mode": "0644"
+    },
+    {
+      "path": "duck.js",
       "mode": "0644"
     }
   ],

@@ -22,6 +22,7 @@ function answer(r){
   ' z '+fmt(r.before[i])+' do '+fmt(r.after[i])+' °C';
 }
 const replies=require('./replies');
+car.music=new (require('./duck').Music)(car);
 car.settings=require('./preferences').open('/var/opt/bimmer-voice-pl/state/preferences.json');
 let previousReply=null;
 let speechReady=false,voiceStatus='pobieranie';
@@ -50,7 +51,7 @@ async function respond(text,error){
 function status(s){
  message=s;
  const path=dir+'status.json';
- const label=message.startsWith('0.3.0 Gotowy')?'0.3.0 Gotowy / PL: '+voiceStatus+(panel.ready?'':' / brak okna'):message;
+ const label=message.startsWith('0.3.1 Gotowy')?'0.3.1 Gotowy / PL: '+voiceStatus+(panel.ready?'':' / brak okna'):message;
  fs.writeFileSync(path+'.new',JSON.stringify({time:Date.now(),message:label}));
  fs.chmodSync(path+'.new',0o644);fs.renameSync(path+'.new',path);
 }
@@ -106,7 +107,7 @@ async function listen(){
  return python(['speech.py','recognize'],14000,'M24 Blad rozpoznawania mowy');
 }
 async function run(){
- let heard='';
+ let heard='',pendingResult=null,completed=false;
  busy=true;cancelled=false;expires=Date.now()+36000;
  try{
   clearVoice();status('MIC wykryty. Poczekaj na sygnal');show('start','','Poczekaj na sygnał');
@@ -123,6 +124,8 @@ async function run(){
     await car.callMethodIfAvailable(key,method,{},250,guard);
    }
   }
+  await car.music.begin(guard);
+  guard();
   const result=JSON.parse(await listen());clearVoice();guard();
   const input=result.text;heard=input;
   if(!input)throw Error('M25 Nie uslyszalem slow');
@@ -143,11 +146,24 @@ async function run(){
   status('Czekam na potwierdzenie BMW');show('wait',heard,'Czekam na odpowiedź auta…');
   const r=await commands.execute(car,cmd,age>=0&&age<120000?last:null,guard);
   guard();
+  if(r.partial&&r.results[0].pending){
+   car.music.session.pending=null;
+   throw Error('Sprawdz ustawienie na panelu');
+  }
   if(r.partial){
    last=Object.assign({time:Date.now()},r.results[0]);
    const part=r.results[0].type==='temp'?'Temperatura':'Głośność';
    const text=part+' potwierdzona. Sprawdź drugą zmianę.';
    status(r.message);show('error',heard,text);await respond(text,true);return;
+  }
+  if(car.music.session&&car.music.session.pending!==null){
+   pendingResult={cmd,r};
+   const plan='Po odpowiedzi ustawię głośność na '+car.music.session.pending+'.';
+   const temp=r.results&&r.results.find(x=>x.type==='temp');
+   show('wait',heard,plan);status('Czekam na koniec odpowiedzi');
+   await respond(temp?replies.pair(temp.after)+' '+plan:plan);
+   completed=true;
+   return;
   }
   let display=r.message;
   if(!display){
@@ -166,7 +182,23 @@ async function run(){
   status(cancelled||blocked()?'Przerwano. Sprawdz panel':/^[a-zA-Z0-9 .]+$/.test(e.message)?e.message.slice(0,48):'Brak potwierdzenia. Sprawdz panel');
   show('error',heard,message);
   if(!blocked()&&!cancelled)await respond(replies.failure(message),true);
- }finally{clearVoice();busy=false;cool=Date.now()+650;}
+ }finally{
+  try{
+   const restored=await car.music.finish(()=>cancelled||!completed||blocked()||Date.now()>expires);
+   if(pendingResult&&completed&&restored&&!cancelled&&!blocked()&&Date.now()<=expires){
+    const {cmd,r}=pendingResult;
+    const speech=replies.spoken(cmd,r);
+    const display=r.type==='both'?speech:answer(r);
+    last=cmd.type==='undo'?null:Object.assign({time:Date.now()},r);
+    previousReply={display,speech,time:Date.now()};
+    status(display);show('result',heard,display);
+   }else if(!restored||pendingResult){
+    status('Sprawdz glosnosc i ustawienia na panelu');
+    if(!blocked()&&!cancelled)show('error',heard,'Sprawdź głośność i ustawienia na panelu');
+   }
+  }finally{clearVoice();busy=false;cool=Date.now()+650;}
+ }
+
 }
 function button(v){
  for(let i=0;i<3&&v&&typeof v==='object';i++){
@@ -250,7 +282,7 @@ async function main(){
    const state=await availability(car);
    if(!busy&&previous!==state){
     previous=state;down=0;ready=state==='full'||state==='audio';
-    status(state==='full'?'0.3.0 Gotowy. Nacisnij MIC na 0.3 s':
+    status(state==='full'?'0.3.1 Gotowy. Nacisnij MIC na 0.3 s':
       state==='audio'?'Gotowy - tylko audio. Brak Climate2':names[state]+' - czekam na iDrive');
    }
   }
