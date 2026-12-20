@@ -36,8 +36,8 @@
       "id": "f44_bimmergpt",
       "kind": "app",
       "title": "BimmerGPT Lab",
-      "description": "Pięć stron komend i stan dodatku Bimmer Voice PL, HiFi oraz raporty QR.",
-      "version": "0.2.5",
+      "description": "Osiem stron komend i stan dodatku Bimmer Voice PL, HiFi oraz raporty QR.",
+      "version": "0.2.6",
       "path": "bimmergpt/apps/f44_bimmergpt",
       "manifest": "app.json",
       "mguHmi": [
@@ -59,8 +59,8 @@
       "id": "bimmer-voice-pl",
       "kind": "tool",
       "title": "Bimmer Voice PL",
-      "version": "0.2.5",
-      "description": "Polskie odpowiedzi głosowe offline, wybór mikrofonu i karta odpowiedzi. Pakiet głosu ok. 10 MB. Eksperymentalna usługa root.",
+      "version": "0.3.0",
+      "description": "Polski asystent offline. Dwie komendy, trwałe profile klimatyzacji i tempo głosu. Eksperymentalna usługa root.",
       "mguHmi": [
         "ID7"
       ],

@@ -49,8 +49,11 @@ mgu.run({async start(ctx) {
   ['Krotko nacisnij mikrofon. Po sygnale powiedz','Zimno mi   /   Goraco mi   /   Ustaw 21 stopni u pasazera','Ciszej   /   Glosniej   /   Jeszcze troche   /   Cofnij'],
   ['Temperatura   /   od 18 do 28 C','Pol stopnia cieplej   /   U pasazera chlodniej o dwa stopnie','Kierowca 21 pasazer 23   /   Wyrownaj temperatury'],
   ['Strefy i profile   /   domyslnie kierowca','Zamien temperatury   /   Ustaw jak u pasazera','Tryb komfort w obu strefach   /   Tryb cieply   /   Tryb chlodny'],
-  ['Pamiec do restartu   /   odczyt na ekranie','Zapamietaj temperatury   /   Przywroc moje temperatury','Pokaz temperatury   /   Jaka jest glosnosc'],
-  ['Muzyka   /   zmiana od 1 do 5 jednostek','Delikatnie ciszej   /   Podglosnij muzyke o dwa','Scisz radio o piec   /   Jeszcze raz   /   Cofnij zmiane']
+  ['Pamiec temperatur   /   odczyt na ekranie','Zapamietaj temperatury   /   Przywroc moje temperatury','Pokaz temperatury   /   Jaka jest glosnosc'],
+  ['Muzyka   /   zmiana od 1 do 5 jednostek','Delikatnie ciszej   /   Podglosnij muzyke o dwa','Scisz radio o piec   /   Jeszcze raz   /   Cofnij zmiane'],
+  ['Voice 0.3   /   Dwie zmiany jednym zdaniem','Zimno mi i scisz radio   /   Ciszej i ustaw 22 stopnie','Cofnij - przywroc obie potwierdzone zmiany'],
+  ['Voice 0.3   /   Profile temperatury: Miasto, Trasa, Noc','Zapisz profil trasa   /   Pokaz profil trasa','Wlacz profil trasa - ustawia obie strefy'],
+  ['Voice 0.3   /   Odpowiedzi po polsku','Mow wolniej   /   Mow szybciej   /   Powtorz odpowiedz','Wycisz asystenta   /   Wlacz glos asystenta']
  ];
  const menu=['Skan i porownanie HiFi','Kalibracja i test basu','Raport QR do ChatGPT','Test prawej rolki','Poradnik odsluchu','Glos i temperatura','Test trzaskow'];
  let index=0,delta='',qr=null,stage=0,first,lower,cal,stamp=0,arm=0,last=0;
@@ -185,7 +188,7 @@ mgu.run({async start(ctx) {
  });
  ctx.loop('MAIN',2,()=>{
   const t=ctx.theme(), c=ctx.canvas(1600,520).clear(t.bg);
-  G.frame(c,t,['BimmerGPT Lab     /     0.2.5'],0,[]);
+  G.frame(c,t,['BimmerGPT Lab     /     0.2.6'],0,[]);
   function label(msg,y,size,dim,x){c.text(msg,x||66,y,size,dim?t.dim:t.text,{font:dim?'label':'bold'});}
   if(mode===9){
    let info='Osobny dodatek w MGU Store. Brak statusu.';

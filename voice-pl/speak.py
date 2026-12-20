@@ -35,7 +35,7 @@ def install():
     stage.rename(ENGINE)
     archive.unlink()
 
-def speak(root,text):
+def speak(root,text,speed=158):
     if not text or len(text)>180:raise ValueError('length')
     data=next(root.rglob('espeak-ng-data'))
     libpath=next(root.rglob('libespeak-ng.so*'))
@@ -57,7 +57,7 @@ def speak(root,text):
         return 0
     fn('SetSynthCallback',None,callback)(collect)
     if fn('SetVoiceByName',I,S)(b'pl')!=0:raise ValueError('pl')
-    fn('SetParameter',I,I,I,I)(1,158,0)
+    fn('SetParameter',I,I,I,I)(1,speed if speed in (135,158,183) else 158,0)
     raw=text.encode('utf8')
     result=fn('Synth',I,S,c.c_size_t,c.c_uint,I,c.c_uint,c.c_uint,P,P)(raw,len(raw)+1,0,1,0,1,None,None)
     if result or len(samples)<rate//10 or max(map(abs,samples))<100:raise ValueError('speech')
@@ -81,4 +81,4 @@ def write(rate,samples,dest):
 
 if __name__=='__main__':
     if sys.argv[1]=='install':install()
-    elif sys.argv[1]=='say':print(write(*speak(ENGINE,sys.argv[2]),WAV))
+    elif sys.argv[1]=='say':print(write(*speak(ENGINE,sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 158),WAV))

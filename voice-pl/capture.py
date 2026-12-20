@@ -406,7 +406,7 @@ def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels
                             floor_db = max(-65.0, min(-26.0, floor_db * 0.88 + db * 0.12))
                         if voiced_chunks >= 5:
                             post_quiet_chunks += 1
-                            if post_quiet_chunks >= 19 and frames_read >= int(hw_rate * 1.5):
+                            if post_quiet_chunks >= 23 and frames_read >= int(hw_rate * 1.5):
                                 break
 
         if not saw_nonzero or len(collected) < 1600:

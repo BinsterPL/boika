@@ -61,6 +61,13 @@ wyrównaj temperatury|zamień temperatury|tryb komfort|tryb ciepły|tryb chłodn
         for action in ('zrób cieplej','zrób chłodniej','podnieś temperaturę','obniż temperaturę','ustaw dwadzieścia dwa stopnie'):
             out.extend((action+' '+zone,zone+' '+action))
     out.extend(('jest mi za zimno','czy możesz zrobić cieplej','zmień temperaturę na dwadzieścia jeden','daj trochę głośniej','ścisz mi muzykę','przycisz trochę radio','pokaż temperaturę','cofnij ostatnią zmianę','proszę','trochę','nie rób tego'))
+    for slot in ('miasto','trasa','noc'):
+        for verb in ('zapisz','zapamiętaj','włącz','przywróć','pokaż'):
+            out.append(verb+' profil '+slot)
+    for a in ('zimno mi','gorąco mi','ustaw dwadzieścia dwa stopnie','zrób cieplej','włącz profil trasa'):
+        for b in ('ciszej','głośniej','ścisz radio','przycisz muzykę'):
+            out.extend((a+' i '+b,b+' i '+a))
+    out.extend(('mów wolniej','mów szybciej','mów normalnie','powtórz odpowiedź','co powiedziałaś','włącz odpowiedzi głosowe','wyłącz odpowiedzi głosowe','wycisz asystenta','włącz głos asystenta','tylko sygnały'))
     return out
 
 def candidate(result):
@@ -74,7 +81,14 @@ def best_mic(pcm,rate):
     # Compare speech-band level variation against the steady cabin noise floor.
     def score(samples):
         step=rate//25
-        power=sorted(sum(v*v for v in samples[i:i+step])/step for i in range(0,len(samples)-step+1,step))
+        # Score speech-band changes rather than letting steady bass select a mic.
+        # This filter only affects selection, not the waveform passed to Vosk.
+        power=[]
+        for i in range(0,len(samples)-step+1,step):
+            block=samples[i:i+step]
+            band=sum((a-b)**2 for a,b in zip(block[2:],block[:-2]))/step
+            power.append(band+0.04*sum(v*v for v in block)/step)
+        power.sort()
         if not power:return 0
         low=power[len(power)//5]
         high=power[len(power)*9//10]
@@ -95,7 +109,7 @@ def recognize():
     with wave.open('/run/bimmer-voice-pl/voice.wav','rb') as f:
         rate=f.getframerate()
         if rate not in (16000,24000) or f.getsampwidth()!=2 or f.getnchannels() not in (1,2):raise ValueError('audio')
-        pcm=array.array('h',f.readframes(rate*5))
+        pcm=array.array('h',f.readframes(rate*6))
         if f.getnchannels()==2:pcm=best_mic(pcm,rate)
     if rate==24000:
         pcm=array.array('h',((pcm[i]+pcm[i+1])//2 for i in range(0,len(pcm)-1) if i%3!=2))

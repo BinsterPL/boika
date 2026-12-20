@@ -1,8 +1,8 @@
 {
   "id": "f44_bimmergpt",
   "title": "BimmerGPT Lab",
-  "description": "Pięć stron komend i stan dodatku Bimmer Voice PL, HiFi oraz raporty QR.",
-  "version": "0.2.5",
+  "description": "Osiem stron komend i stan dodatku Bimmer Voice PL, HiFi oraz raporty QR.",
+  "version": "0.2.6",
   "vendor": "F44 Lab",
   "loggingId": "BG44",
   "iconGlyph": "BG",

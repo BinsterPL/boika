@@ -6,8 +6,14 @@ function degree(n){
 }
 function pair(a){return 'Kierowca, '+degree(a[0])+'. Pasażer, '+degree(a[1])+'.';}
 function spoken(cmd,r){
+ if(r&&r.spoken)return r.spoken;
+ if(r&&r.type==='both'){
+  const t=r.results.find(v=>v.type==='temp'),a=r.results.find(v=>v.type==='volume');
+  return pair(t.after)+' Głośność '+a.after[0]+'.';
+ }
  if(cmd.type==='cancel')return 'Anulowano.';
  if(cmd.type==='help')return 'Powiedz na przykład: zimno mi, ciszej albo pokaż temperatury.';
+ if(cmd.save&&cmd.slot)return 'Zapisałam profil '+cmd.slot+'.';
  if(cmd.save)return 'Zapamiętałam temperatury obu stref.';
  if(cmd.query)return cmd.type==='volume'?'Głośność na poziomie '+r.values[0]+'.':pair(r.values);
  if(r.type==='volume')return 'Głośność na poziomie '+r.after[0]+'.';
@@ -29,4 +35,4 @@ function failure(s){
  if(/Najpierw zapamietaj/.test(s))return 'Najpierw powiedz: zapamiętaj temperatury.';
  return 'Brak potwierdzenia. Sprawdź ustawienia na panelu.';
 }
-module.exports={spoken,failure,degree};
+module.exports={spoken,failure,degree,pair};

@@ -22,6 +22,20 @@ const zones=[
  ['both','w obu strefach|na obie strefy|obie strefy|po obu stronach|dla obu stron|w calym aucie|w calym samochodzie|dla wszystkich|dla nas obojga']
 ].map(([key,text])=>[key,new RegExp('^(?:'+text+') (.+)$'),new RegExp('^(.+) (?:'+text+')$')]);
 function parse(input,last){
+ const direct=single(input,last);
+ if(direct)return direct;
+ // Try each separator so "dwadzieścia jeden i pół" remains a single number.
+ const sep=/\s+(?:i|oraz|a potem|i potem|a do tego)\s+/gi;
+ let m;
+ while((m=sep.exec(input))){
+  const a=single(input.slice(0,m.index),null);
+  const b=single(input.slice(sep.lastIndex),null);
+  const allowed=c=>c&&!c.query&&!c.save&&!c.repeat&&['temp','volume'].includes(c.type);
+  if(allowed(a)&&allowed(b)&&a.type!==b.type)return {type:'both',steps:[a,b]};
+ }
+ return null;
+}
+function single(input,last){
  let s=input.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/(\d),(\d)/g,'$1.$2').replace(/[,!?]/g,' ').replace(/\s+/g,' ').trim().replace(/\.$/,'')
   .replace(/^(?:prosze cie |prosze o |poprosze o |prosze |bmw |bimer |hej bmw |czy mozesz |mozesz |poprosze )+/,'').replace(/ (?:prosze|poprosze)$/,'');
@@ -43,6 +57,18 @@ function parse(input,last){
   .replace(/^(?:zmniejsz|obniz) temperature do /,'ustaw ')
   .replace(/^(?:ustaw |zmien )?temperature na /,'ustaw ')
   .replace(/^(?:ile jest stopni|ile mamy stopni|jaka temperatura|pokaz ustawione temperatury)$/,'pokaz temperatury');
+ if(/^(powtorz odpowiedz|co powiedzialas|powtorz ostatnia odpowiedz)$/.test(s))return {type:'replay'};
+ if(/^(mow wolniej|wolniej mow|zwolnij tempo mowy)$/.test(s))return {type:'settings',rate:135};
+ if(/^(mow szybciej|szybciej mow|przyspiesz tempo mowy)$/.test(s))return {type:'settings',rate:183};
+ if(/^(mow normalnie|normalne tempo mowy)$/.test(s))return {type:'settings',rate:158};
+ if(/^(wylacz odpowiedzi glosowe|wycisz asystenta|tylko sygnaly)$/.test(s))return {type:'settings',talk:false};
+ if(/^(wlacz odpowiedzi glosowe|wlacz glos asystenta|odcisz asystenta)$/.test(s))return {type:'settings',talk:true};
+ const profile=s.match(/^(zapisz|zapamietaj|wlacz|przywroc|ustaw|pokaz) profil (miasto|trasa|noc)$/);
+ if(profile){
+  const slot=profile[2];
+  if(profile[1]==='pokaz')return {type:'profile',slot};
+  return Object.assign({type:'temp',zone:'both',slot},/^(zapisz|zapamietaj)$/.test(profile[1])?{save:true}:{recall:true});
+ }
  if(/^(anuluj|stop|nic|niewazne|nic nie zmieniaj|zostaw jak jest|odwolaj|zrezygnuj|przerwij|jednak nie|nie zmieniaj)$/.test(s))return {type:'cancel'};
  if(/^(cofnij|cofnij zmiane|cofnij ostatnia zmiane|przywroc poprzednie ustawienie|wroc do poprzedniego ustawienia|wroc do poprzednich ustawien|przywroc jak bylo|wroc jak bylo)$/.test(s))return {type:'undo'};
  if(/^(jeszcze|jeszcze troche|jeszcze raz|powtorz zmiane|tak samo jeszcze raz|jeszcze jeden stopien)$/.test(s)){
@@ -131,10 +157,32 @@ async function levels(car){
  return pair;
 }
 function equal(a,b){return a.length===b.length&&a.every((v,i)=>v===b[i]);}
-// Kept in memory only, scoped to this service process.
-let favorite=null;
-async function execute(car,cmd,last,guard){
+async function execute(car,cmd,last,guard,planOnly){
  guard();
+ const prefs=car.settings||(car.settings=require('./preferences').open());
+ if(cmd.type==='settings')return prefs.change(cmd);
+ if(cmd.type==='profile'){
+  const values=prefs.read(cmd.slot);
+  if(!values)throw Error('Najpierw zapamietaj temperatury');
+  return {values,message:'Profil '+cmd.slot+'  '+values.join(' / ')+' C',spoken:'Profil '+cmd.slot+'. '+require('./replies').pair(values)};
+ }
+ if(cmd.type==='both'||(cmd.type==='undo'&&last&&last.type==='both')){
+  const backwards=cmd.type==='undo';
+  const actions=backwards?last.results.slice().reverse().map(r=>[{type:'undo'},r]):cmd.steps.map(c=>[c,null]);
+  // Prepare both before the first write. Each commit rechecks live state.
+  const plans=[];
+  for(const [action,prior] of actions)plans.push(await execute(car,action,prior,guard,true));
+  const results=[];
+  for(const plan of plans){
+   try{guard();results.push(await plan());}
+   catch(e){
+    if(!results.length)throw e;
+    return {partial:true,results,message:'Druga zmiana niepotwierdzona. Sprawdz panel'};
+   }
+  }
+  return {type:'both',results};
+ }
+
  if(cmd.type==='help')return {message:'Zimno mi / Ciszej / Pokaz temperatury / Cofnij'};
  const undo=cmd.type==='undo';
  if(undo&&!last)throw Error('Brak ostatniej zmiany');
@@ -152,9 +200,10 @@ async function execute(car,cmd,last,guard){
  if(cmd.query)return {values:before,message:vol?'Glosnosc '+before[0]:'Nastawy: kierowca '+before[0]+' C / pasazer '+before[1]+' C'};
  if(cmd.save){
   if(before.some(v=>v<18||v>28))throw Error('Poza zakresem 18 do 28 C');
-  favorite=before.slice();
-  return {message:'Zapamietano '+favorite.join(' / ')+' C do restartu'};
+  prefs.set(cmd.slot||'moje',before);
+  return {message:'Zapisano '+(cmd.slot||'moje')+'  '+before.join(' / ')+' C'};
  }
+ const favorite=prefs.read(cmd.slot||'moje');
  if(cmd.recall&&!favorite)throw Error('Najpierw zapamietaj temperatury');
  if(cmd.repeat&&(!last||!equal(before,last.after)))throw Error('Ustawienia zmienione recznie');
  const pair=cmd.recall?favorite:cmd.swap?before.slice().reverse():
@@ -167,8 +216,12 @@ async function execute(car,cmd,last,guard){
   return n;
  });
  if(equal(before,after))throw Error('Juz ustawione');
+ if(vol&&after[0]>before[0]&&after[0]>60)throw Error('Limit glosnosci');
+ if(!vol&&planOnly)buildFront(car,0,0);
+ if(planOnly)return commit;
+ return commit();
+ async function commit(){
  if(vol){
-  if(after[0]>before[0]&&after[0]>60)throw Error('Limit glosnosci');
   guard();
   if(!equal(before,await read()))throw Error('Glosnosc zmieniona recznie');
   guard();
@@ -186,5 +239,6 @@ async function execute(car,cmd,last,guard){
   if(equal(await read(),after))return {before,after,type:kind,zone:cmd.zone,delta:undo?null:cmd.delta};
  }
  throw Error('Sprawdz ustawienie na panelu');
+ }
 }
 module.exports={parse,execute};

@@ -2,8 +2,8 @@
   "id": "bimmer-voice-pl",
   "kind": "tool",
   "title": "Bimmer Voice PL",
-  "version": "0.2.5",
-  "description": "Polskie odpowiedzi głosowe offline, wybór mikrofonu i karta odpowiedzi. Pakiet głosu ok. 10 MB. Eksperymentalna usługa root.",
+  "version": "0.3.0",
+  "description": "Polski asystent offline. Dwie komendy, trwałe profile klimatyzacji i tempo głosu. Eksperymentalna usługa root.",
   "mguHmi": [
     "ID7"
   ],
@@ -81,6 +81,10 @@
     },
     {
       "path": "speak.py",
+      "mode": "0644"
+    },
+    {
+      "path": "preferences.js",
       "mode": "0644"
     }
   ],

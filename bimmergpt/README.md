@@ -1,6 +1,6 @@
-# BimmerGPT Lab 0.2.5 • BMW F44 z iDrive 7
+# BimmerGPT Lab 0.2.6 • BMW F44 z iDrive 7
 
-Eksperymentalna wersja na postój. Lokalnie uruchomiono testy Lab i zbudowano pakiet 0.2.5. Zgodność z F44 218d z wersją 03/2021.30 wymaga próby w samochodzie. Zwykły skan wykonuje wyłącznie odczyt. Funkcja testu basu może zmienić jeden parametr po ręcznej kalibracji i dwukrotnym potwierdzeniu.
+Eksperymentalna wersja na postój. Lokalnie uruchomiono testy Lab i zbudowano pakiet 0.2.6. Zgodność z F44 218d z wersją 03/2021.30 wymaga próby w samochodzie. Zwykły skan wykonuje wyłącznie odczyt. Funkcja testu basu może zmienić jeden parametr po ręcznej kalibracji i dwukrotnym potwierdzeniu.
 
 ## Instalacja w samochodzie
 
@@ -20,7 +20,7 @@ Na ekranie wyniku Dalej pozwala wybrać sąsiednią zmierzoną parę wartości. 
 
 ## Głos i temperatura
 
-Na postoju otwórz **06 – Głos i temperatura**. Pierwszy ekran pokazuje stan [Bimmer Voice PL](../voice-pl/README.md). Ten opcjonalny dodatek instaluje się osobno i działa jako root. Może używać mikrofonu, zmieniać temperaturę oraz głośność. Sam Lab tylko pokazuje stan asystenta. Dalej przełącza pięć stron z przykładami. Po ostatniej stronie otwiera katalog MGU. Aplikacja sama szuka nazw funkcji w udostępnionym przez samochód katalogu. Korzysta z informacji dostępnych podczas instalacji, a gdy ich brakuje, ponawia odczyt podczas otwierania tej sekcji. Nie wymaga SSH, laptopa, nagrywania głosu ani przestawiania klimatyzacji. Gdy system nie udostępnia katalogu lub brak pasujących nazw, aplikacja wyświetli odpowiedni komunikat.
+Na postoju otwórz **06 – Głos i temperatura**. Pierwszy ekran pokazuje stan [Bimmer Voice PL](../voice-pl/README.md). Ten opcjonalny dodatek instaluje się osobno i działa jako root. Może używać mikrofonu, zmieniać temperaturę oraz głośność. Sam Lab tylko pokazuje stan asystenta. Dalej przełącza osiem stron z przykładami. Po ostatniej stronie otwiera katalog MGU. Aplikacja sama szuka nazw funkcji w udostępnionym przez samochód katalogu. Korzysta z informacji dostępnych podczas instalacji, a gdy ich brakuje, ponawia odczyt podczas otwierania tej sekcji. Nie wymaga SSH, laptopa, nagrywania głosu ani przestawiania klimatyzacji. Gdy system nie udostępnia katalogu lub brak pasujących nazw, aplikacja wyświetli odpowiedni komunikat.
 
 Kod QR zawiera wyłącznie nazwy interfejsów, pól i operacji oraz oznaczenia dostępu. Nie zawiera wartości sygnałów, numeru VIN ani nagrań. Nie jest wysyłany automatycznie. Jeśli stron jest więcej, Dalej przełącza kody. Wybierz otwiera dotychczasowe szczegóły. Menu wraca do listy.
 

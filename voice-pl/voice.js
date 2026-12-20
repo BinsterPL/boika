@@ -22,6 +22,8 @@ function answer(r){
   ' z '+fmt(r.before[i])+' do '+fmt(r.after[i])+' °C';
 }
 const replies=require('./replies');
+car.settings=require('./preferences').open('/var/opt/bimmer-voice-pl/state/preferences.json');
+let previousReply=null;
 let speechReady=false,voiceStatus='pobieranie';
 async function setupVoice(){
  for(;;){
@@ -35,9 +37,9 @@ async function setupVoice(){
 async function respond(text,error){
  if(blocked()||cancelled)return;
  const path=dir+'reply.wav';
- if(speechReady){
+ if(speechReady&&car.settings.talk){
   try{
-   const ms=Number(await python(['speak.py','say',text],4500,'Blad glosu'));
+   const ms=Number(await python(['speak.py','say',text,String(car.settings.rate)],4500,'Blad glosu'));
    guard();
    if(ms>0&&ms<=8000&&await car.playOverlayWav(path,ms,{tailMs:130,guard}))return;
   }catch(e){if(!blocked()&&!cancelled)voiceStatus='blad glosu';}
@@ -48,7 +50,7 @@ async function respond(text,error){
 function status(s){
  message=s;
  const path=dir+'status.json';
- const label=message.startsWith('0.2.5 Gotowy')?'0.2.5 Gotowy / PL: '+voiceStatus+(panel.ready?'':' / brak okna'):message;
+ const label=message.startsWith('0.3.0 Gotowy')?'0.3.0 Gotowy / PL: '+voiceStatus+(panel.ready?'':' / brak okna'):message;
  fs.writeFileSync(path+'.new',JSON.stringify({time:Date.now(),message:label}));
  fs.chmodSync(path+'.new',0o644);fs.renameSync(path+'.new',path);
 }
@@ -96,7 +98,7 @@ async function listen(){
   guard();
   if(!await cue('start'))throw Error('M22 Brak sygnalu startu');
   guard();status('Slucham...');show('listen','','Słucham…');
-  await python(['capture.py',stream.hw,wav,'5',String(stream.rate),String(stream.hwChannels)],8000,'M23 Brak nagrania z mikrofonu');
+  await python(['capture.py',stream.hw,wav,'6',String(stream.rate),String(stream.hwChannels)],9000,'M23 Brak nagrania z mikrofonu');
  }finally{
   if(route.created)await car.disconnectAudioRoute(route.connId);
  }
@@ -105,7 +107,7 @@ async function listen(){
 }
 async function run(){
  let heard='';
- busy=true;cancelled=false;expires=Date.now()+29000;
+ busy=true;cancelled=false;expires=Date.now()+36000;
  try{
   clearVoice();status('MIC wykryty. Poczekaj na sygnal');show('start','','Poczekaj na sygnał');
   // Only after a confirmed short press. The factory prompt can start later.
@@ -132,15 +134,34 @@ async function run(){
    if(!cmd||!other||JSON.stringify(cmd)!==JSON.stringify(other))throw Error('M26 Niepewny odczyt. Powtorz');
   }
   if(!cmd)throw Error('M27 Nie znam tej komendy');
+  if(cmd.type==='replay'){
+   const recent=previousReply&&Date.now()-previousReply.time>=0&&Date.now()-previousReply.time<120000;
+   const reply=recent?previousReply:{display:'Brak poprzedniej odpowiedzi',speech:'Nie mam ostatniej odpowiedzi.'};
+   status(reply.display);show('result',heard,reply.display);await respond(reply.speech);return;
+  }
   if(cmd.type==='cancel'){status('Anulowano');show('result',heard,'Anulowano');await respond(replies.spoken(cmd));return;}
   status('Czekam na potwierdzenie BMW');show('wait',heard,'Czekam na odpowiedź auta…');
   const r=await commands.execute(car,cmd,age>=0&&age<120000?last:null,guard);
   guard();
-  if(r.message){status(r.message);show('result',heard,r.message);await respond(replies.spoken(cmd,r));return;}
-  show('result',heard,answer(r));
-  last=cmd.type==='undo'?null:Object.assign({time:Date.now()},r);
-  status(r.type==='temp'?'Kierowca '+r.after[0]+' C  /  Pasazer '+r.after[1]+' C':'Glosnosc '+r.after[0]);
-  await respond(replies.spoken(cmd,r));
+  if(r.partial){
+   last=Object.assign({time:Date.now()},r.results[0]);
+   const part=r.results[0].type==='temp'?'Temperatura':'Głośność';
+   const text=part+' potwierdzona. Sprawdź drugą zmianę.';
+   status(r.message);show('error',heard,text);await respond(text,true);return;
+  }
+  let display=r.message;
+  if(!display){
+   if(r.type==='both'){
+    const a=r.results.find(x=>x.type==='temp').after;
+    const v=r.results.find(x=>x.type==='volume').after[0];
+    display=a.join(' / ')+' °C   •   Głośność '+v;
+   }else display=answer(r);
+   last=cmd.type==='undo'?null:Object.assign({time:Date.now()},r);
+  }
+  const speech=replies.spoken(cmd,r);
+  previousReply={display,speech,time:Date.now()};
+  status(display.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/°/g,''));
+  show('result',heard,display);await respond(speech);
  }catch(e){
   status(cancelled||blocked()?'Przerwano. Sprawdz panel':/^[a-zA-Z0-9 .]+$/.test(e.message)?e.message.slice(0,48):'Brak potwierdzenia. Sprawdz panel');
   show('error',heard,message);
@@ -229,7 +250,7 @@ async function main(){
    const state=await availability(car);
    if(!busy&&previous!==state){
     previous=state;down=0;ready=state==='full'||state==='audio';
-    status(state==='full'?'0.2.5 Gotowy. Nacisnij MIC na 0.3 s':
+    status(state==='full'?'0.3.0 Gotowy. Nacisnij MIC na 0.3 s':
       state==='audio'?'Gotowy - tylko audio. Brak Climate2':names[state]+' - czekam na iDrive');
    }
   }
