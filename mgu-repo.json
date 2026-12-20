@@ -36,8 +36,8 @@
       "id": "f44_bimmergpt",
       "kind": "app",
       "title": "BimmerGPT Lab",
-      "description": "Test trzasków, porównanie basu i wysokich tonów, raport QR, test głosu i temperatury",
-      "version": "0.2.2",
+      "description": "Głos i temperatura: lokalny odczyt nazw funkcji MGU bez SSH. HiFi i raporty QR.",
+      "version": "0.2.3",
       "path": "bimmergpt/apps/f44_bimmergpt",
       "manifest": "app.json",
       "mguHmi": [

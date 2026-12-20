@@ -1,6 +1,6 @@
-# BimmerGPT Lab 0.2.2 • BMW F44 z iDrive 7
+# BimmerGPT Lab 0.2.3 • BMW F44 z iDrive 7
 
-Eksperymentalna wersja na postój. Sprawdzona na komputerze i w emulatorze. Zgodność z F44 218d z wersją 03/2021.30 wymaga próby w samochodzie. Zwykły skan wykonuje wyłącznie odczyt. Funkcja testu basu może zmienić jeden parametr po ręcznej kalibracji i dwukrotnym potwierdzeniu.
+Eksperymentalna wersja na postój. Zmiany w 0.2.3 nie były testowane. Zgodność z F44 218d z wersją 03/2021.30 wymaga próby w samochodzie. Zwykły skan wykonuje wyłącznie odczyt. Funkcja testu basu może zmienić jeden parametr po ręcznej kalibracji i dwukrotnym potwierdzeniu.
 
 ## Instalacja w samochodzie
 
@@ -20,11 +20,11 @@ Na ekranie wyniku Dalej pozwala wybrać sąsiednią zmierzoną parę wartości. 
 
 ## Głos i temperatura
 
-Na postoju wybierz pozycję 06 i naciśnij Dalej. Krótko naciśnij przycisk mikrofonu, odczekaj sygnał i spróbuj komendy w języku asystenta. BMW opisuje angielskie „I am cold” i „I am too warm” dla obsługiwanych konfiguracji iDrive 7. Sprawdź zmianę na panelu klimatyzacji. Osobno zmień pokrętłem temperaturę kierowcy o jeden krok i przywróć ustawienie.
+Na postoju otwórz **06 – Głos i temperatura**. Aplikacja sama szuka nazw funkcji w udostępnionym przez samochód katalogu. Korzysta z informacji dostępnych podczas instalacji, a gdy ich brakuje, ponawia odczyt podczas otwierania tej sekcji. Nie wymaga SSH, laptopa, nagrywania głosu ani przestawiania klimatyzacji. Gdy system nie udostępnia katalogu lub brak pasujących nazw, aplikacja wyświetli odpowiedni komunikat.
 
-Ekran obserwacji pokazuje najnowsze zgłoszenie. Kolejne naciśnięcia Dalej pokazują znalezione nazwy i odczyty. Pierwsze zgłoszenie nie dowodzi naciśnięcia przycisku. Licznik MIC / TEMP podaje liczbę wybranych pól. Sterowanie oznacza liczbę potencjalnych wpisów w katalogu, nie liczbę zweryfikowanych poleceń. Menu kończy test. Nie ma nagrywania głosu, zastępowania BMW ani zapisu temperatury. Rozpoznawanie polskich komend przez BimmerGPT pozostaje niedostępne.
+Kod QR zawiera wyłącznie nazwy interfejsów, pól i operacji oraz oznaczenia dostępu. Nie zawiera wartości sygnałów, numeru VIN ani nagrań. Nie jest wysyłany automatycznie. Jeśli stron jest więcej, Dalej przełącza kody. Wybierz otwiera dotychczasowe szczegóły. Menu wraca do listy.
 
-Moduł podczas budowy szuka w dostępnym katalogu MGU pól przycisku głosowego i temperatury. Sprawdza nazwy, wybiera maksymalnie 16 pól z powiadomieniami i do 8 opisów możliwych operacji. To heurystyka. Brak katalogu podczas instalacji lub brak pasujących nazw nie dowodzi braku funkcji w samochodzie. Bez danych z auta nie można wiarygodnie dobrać interfejsu dla tego rocznika.
+Oznaczenia M i E opisują metody i zdarzenia. F oznacza pole z opcjonalnymi flagami r (odczyt), s (powiadomienia), w (setter). To opis katalogu, nie potwierdzenie uprawnień. Wyszukiwanie po nazwach może pominąć funkcje lub znaleźć niepowiązane wpisy. Aplikacja nie przechwytuje przycisku głosowego, nie nagrywa kabiny ani nie wysyła poleceń do klimatyzacji.
 
 ## Obsługa
 

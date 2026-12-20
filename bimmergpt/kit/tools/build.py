@@ -633,6 +633,15 @@ def build(app_id, language='en', preview_only=False):
     if app_id == 'f44_bimmergpt':
         import comfort
         comfort.configure(spec, UNIT_CATALOG)
+        # Reuse the same metadata filter at build time and on the head unit.
+        if spec['config']['comfort']['catalog']:
+            import subprocess
+            try:
+                script = "const fs=require('fs');const api=require(process.argv[1]);process.stdout.write(JSON.stringify(api.describe(JSON.parse(fs.readFileSync(process.argv[2],'utf8')))))"
+                data = subprocess.check_output(['node', '-e', script, os.path.join(adir, 'catalog.js'), UNIT_CATALOG], timeout=10)
+                spec['config']['comfort']['meta'] = json.loads(data.decode('utf-8'))
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
     manifest = manifest_for(json.loads(json.dumps(spec)))
     missing = fit_to_unit(manifest, spec)
     for what, loses in missing.items():

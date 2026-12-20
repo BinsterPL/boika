@@ -1,8 +1,8 @@
 {
   "id": "f44_bimmergpt",
   "title": "BimmerGPT Lab",
-  "description": "Test trzasków, porównanie basu i wysokich tonów, raport QR, test głosu i temperatury",
-  "version": "0.2.2",
+  "description": "Głos i temperatura: lokalny odczyt nazw funkcji MGU bez SSH. HiFi i raporty QR.",
+  "version": "0.2.3",
   "vendor": "F44 Lab",
   "loggingId": "BG44",
   "iconGlyph": "BG",

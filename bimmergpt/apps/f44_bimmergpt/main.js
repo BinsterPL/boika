@@ -29,6 +29,20 @@ mgu.run({async start(ctx) {
   } catch(err) {ctx.log.warn(String(err));}
  }
  const bass=require('./bass'), report=require('./report');
+ const catalog=require('./catalog');
+ let capabilities=null,parts=[],part=0,code=null;
+ function loadPart(){
+  code=null;
+  if(parts.length)try{code=catalog.encode(require('./kit/qr'),parts[part]);}catch(e){ctx.log.warn(String(e));}
+ }
+ function showCapabilities(){
+  mode=8;part=0;
+  if(!capabilities){
+   capabilities=catalog.collect((ctx.spec&&ctx.spec.config&&ctx.spec.config.comfort)||{});
+   parts=catalog.pages(capabilities);
+  }
+  loadPart();
+ }
  const comfort=require('./comfort').create(ctx);
  const menu=['Skan i porownanie HiFi','Kalibracja i test basu','Raport QR do ChatGPT','Test prawej rolki','Poradnik odsluchu','Glos i temperatura','Test trzaskow'];
  let index=0,delta='',qr=null,stage=0,first,lower,cal,stamp=0,arm=0,last=0;
@@ -135,6 +149,7 @@ mgu.run({async start(ctx) {
  bind('BTN_WHEEL',()=>{mode=5;note='';arm=0;});
  bind('BTN_SCAN',scan);
  bind('BTN_NEXT',()=>{
+  if(mode===8&&parts.length>1){part=(part+1)%parts.length;loadPart();}
   if(mode===7)pop.next();
   if(mode===6)comfort.next();
   if(mode===5)index=(index+1)%menu.length;
@@ -145,6 +160,7 @@ mgu.run({async start(ctx) {
   if(mode===4)mode=5;
  });
  bind('BTN_AUDIO',async()=>{
+  if(mode===8){mode=6;comfort.open();return;}
   if(mode===7){if(await pop.select()==='qr')showQR();return;}
   if(mode===2)return showQR();
   if(mode===3)return tune();
@@ -155,14 +171,23 @@ mgu.run({async start(ctx) {
   if(index===2)return showQR();
   if(index===3){mode=0;return;}
   if(index===6){mode=7;return;}
-  if(index===5){mode=6;comfort.open();return;}
+  if(index===5){showCapabilities();return;}
   mode=1;step=0;
  });
  ctx.loop('MAIN',2,()=>{
   const t=ctx.theme(), c=ctx.canvas(1600,520).clear(t.bg);
-  G.frame(c,t,['BimmerGPT Lab     /     0.2.2'],0,[]);
+  G.frame(c,t,['BimmerGPT Lab     /     0.2.3'],0,[]);
   function label(msg,y,size,dim,x){c.text(msg,x||66,y,size,dim?t.dim:t.text,{font:dim?'label':'bold'});}
-  if(mode===7){
+  if(mode===8){
+   if(code)report.draw(c,code);
+   const x=code?515:66;
+   label('GLOS I TEMPERATURA   /   F44',119,28,true,x);
+   label(code?'Nazwy funkcji   '+(part+1)+' / '+parts.length:
+     capabilities.available?'Brak pasujacych nazw':'Brak dostepu do katalogu MGU',202,36,false,x);
+   label(code?'Kod zawiera tylko nazwy i rodzaje dostepu.':'Brak danych nie oznacza awarii.',275,28,false,x);
+   label(code?'Bez VIN, nagran i wartosci z samochodu.':'Nie zmieniono ustawien samochodu.',330,26,true,x);
+   label((parts.length>1?'Dalej: kolejny kod. ':'')+'Wybierz: szczegoly. Menu: wroc.',430,25,true,x);
+  }else if(mode===7){
    label('TEST TRZASKOW   /   NA POSTOJU',99,24,true);
    const lines=pop.view();
    if(busy)lines[3]='Sprawdzam...';
