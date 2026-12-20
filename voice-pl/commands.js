@@ -24,8 +24,15 @@ const zones=[
 function parse(input,last){
  let s=input.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/(\d),(\d)/g,'$1.$2').replace(/[,!?]/g,' ').replace(/\s+/g,' ').trim().replace(/\.$/,'')
-  .replace(/^(?:prosze cie |prosze |bmw |bimer |hej bmw |czy mozesz |mozesz |poprosze )+/,'').replace(/ (?:prosze|poprosze)$/,'');
- s=s.replace(/^(?:zrob|daj|ustaw) (?:muzyke|radio) (ciszej|glosniej)$/,'$1')
+  .replace(/^(?:prosze cie |prosze o |poprosze o |prosze |bmw |bimer |hej bmw |czy mozesz |mozesz |poprosze )+/,'').replace(/ (?:prosze|poprosze)$/,'');
+ s=s.replace(/^ustawic /,'ustaw ').replace(/^(?:czy moge prosic o |chcialbym |chcialabym |poprosze o |prosze o )/,'')
+  .replace(/^(?:jest mi |mi jest |jest tu |jest tutaj |jest w aucie )?(?:zbyt |za |bardzo |troche |strasznie )*(zimno|goraco|cieplo|chlodno)(?: mi)?$/,'$1')
+  .replace(/^(?:podkrec|daj|zrob|ustaw) (?:mi )?(?:troche )?(cieplej|chlodniej|zimniej)( |$)/,'$1$2')
+  .replace(/^(?:ustaw |zmien )?(?:klimatyzacje|temperature|klime) (?:prosze |mi )?(?:na |do )?(?=[0-9]|osiemnas|dziewietnas|dwadzies|dwudziest)/,'ustaw ')
+  .replace(/^(?:ustaw )?(?:po stronie |dla |u )(pasazera|kierowcy) (?:ustaw |daj )?(?:na )?(.+)$/,'u $1 $2')
+  .replace(/^(?:zrob|daj) (?:mi )?(?:troche )?(?:glosniej|glosniej muzyke)$/,'glosniej')
+  .replace(/^(?:przycisz|scisz) (?:troche )?(?:ta |te )?(?:muzyke|radio)$/,'ciszej')
+  .replace(/^(?:zrob|daj|ustaw) (?:muzyke|radio) (ciszej|glosniej)$/,'$1')
   .replace(/^(?:muzyka|radio) (ciszej|glosniej)$/,'$1')
   .replace(/^(?:daj|ustaw|zrob) (?:troche )?(ciszej|glosniej)$/,'$1')
   .replace(/^(podglos|poglos|podglosnic|poglosnic|podglosnij mi|pod glosnij)( |$)/,'podglosnij$2')
@@ -142,7 +149,7 @@ async function execute(car,cmd,last,guard){
  }
  const before=await read();
  guard();
- if(cmd.query)return {message:vol?'Glosnosc '+before[0]:'Nastawy: kierowca '+before[0]+' C / pasazer '+before[1]+' C'};
+ if(cmd.query)return {values:before,message:vol?'Glosnosc '+before[0]:'Nastawy: kierowca '+before[0]+' C / pasazer '+before[1]+' C'};
  if(cmd.save){
   if(before.some(v=>v<18||v>28))throw Error('Poza zakresem 18 do 28 C');
   favorite=before.slice();

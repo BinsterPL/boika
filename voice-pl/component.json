@@ -2,8 +2,8 @@
   "id": "bimmer-voice-pl",
   "kind": "tool",
   "title": "Bimmer Voice PL",
-  "version": "0.2.4",
-  "description": "Polski asystent głosowy. Okno odpowiedzi przez MGU Render, dwutonowy sygnał i sterowanie temperaturą. Eksperymentalna usługa root.",
+  "version": "0.2.5",
+  "description": "Polskie odpowiedzi głosowe offline, wybór mikrofonu i karta odpowiedzi. Pakiet głosu ok. 10 MB. Eksperymentalna usługa root.",
   "mguHmi": [
     "ID7"
   ],
@@ -73,6 +73,14 @@
     },
     {
       "path": "fonts/OFL.txt",
+      "mode": "0644"
+    },
+    {
+      "path": "replies.js",
+      "mode": "0644"
+    },
+    {
+      "path": "speak.py",
       "mode": "0644"
     }
   ],

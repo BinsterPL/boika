@@ -139,7 +139,7 @@ startupChecks().catch(e=>{console.error(e);process.exitCode=1;});
 async function sessionTest(){
  const events=[];
  let routes=0;
- const ctx={setTimeout,Date,show:()=>{},message:'',stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
+ const ctx={setTimeout,Date,show:()=>{},respond:async()=>{},replies:{failure:s=>s},message:'',stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
   status:s=>events.push(s),clearVoice:()=>{},cue:async name=>{events.push(name);return false;},
   python:()=>{events.push('unexpected capture');},car:{
    closeSpeechDialog:async()=>events.push('closeDialog'),
@@ -205,3 +205,16 @@ for(const [phrase,equivalent] of [
 }
 assert.equal(parse('nie daj głośniej'),null);
 console.log('Additional Polish phrases OK');
+const replies=require('./replies');
+for(const [phrase,expected] of [
+ ['Jest tutaj zbyt zimno',temp(1)],['Zrób mi trochę chłodniej',temp(-1)],
+ ['Czy możesz ustawić temperaturę na dwadzieścia dwa stopnie',{type:'temp',zone:'DR',absolute:22}],
+ ['U pasażera ustaw na dwadzieścia trzy',{type:'temp',zone:'PS',absolute:23}],
+ ['Przycisz trochę radio',{type:'volume',delta:-3}],['Nie rób cieplej',null]
+])assert.deepStrictEqual(parse(phrase),expected,phrase);
+assert.equal(replies.spoken(parse('zimno mi'),{type:'temp',before:[21,20],after:[22,20]}),'Podniosłam temperaturę kierowcy. Teraz 22 stopnie.');
+assert.equal(replies.degree(21.5),'21 i pół stopnia');
+assert.equal(replies.degree(25),'25 stopni');
+assert.equal(replies.spoken(parse('jaka jest głośność'),{values:[19]}),'Głośność na poziomie 19.');
+assert.match(replies.failure('M26'),/Powtórz/);
+console.log('Spoken replies and natural phrasing OK');

@@ -1,6 +1,14 @@
-# Bimmer Voice PL 0.2.4
+# Bimmer Voice PL 0.2.5
 
-Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Nie został uruchomiony ani sprawdzony w samochodzie. To lokalny zestaw komend po polsku, bez konwersacji z ChatGPT i bez syntezy mowy. Sygnały dźwiękowe i ekran w Lab przekazują wynik.
+Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Wersja 0.2.5 wymaga jeszcze weryfikacji w samochodzie. Rozpoznaje lokalne komendy i odczytuje wyniki po polsku. Nie prowadzi swobodnej rozmowy z ChatGPT.
+
+## Odpowiedzi po polsku
+
+Po aktualizacji zapewnij internet na pobranie dodatkowych 10,1 MB z [PyPI](https://pypi.org/project/espeakng-loader/0.2.4/). Plik koła espeakng-loader dla Linux x86_64 jest sprawdzany przez SHA-256. Po instalacji [eSpeak NG](https://github.com/espeak-ng/espeak-ng) generuje mowę lokalnie. Brzmienie jest syntetyczne. Dostawca pakietu nie otrzymuje tekstu odpowiedzi ani nagrań.
+
+Otwórz w Lab „Głos i temperatura”. Gdy pojawi się „PL: gotowy”, naciśnij MIC i po drugim tonie powiedz „Pokaż temperatury”. Odpowiedzi o wykonaniu zmiany wymagają potwierdzającego odczytu. Jeśli instalacja głosu się nie uda, komendy i sygnały działają dalej, a pobranie jest ponawiane po trzech minutach. Komunikat „brak głosu” lub „błąd głosu” wskazuje problem z syntezą. Nie podnoś głośności radia na potrzeby instalacji.
+
+Dla profilu z dwoma mikrofonami wybierany jest kanał o wyraźnie lepszym stosunku sygnału do tła. Przy jednym mikrofonie kanał odniesienia głośników jest pomijany. Przy niepewnym wyniku drugi odczyt musi wskazywać to samo polecenie wraz z wartościami i strefą.
 
 ## Instalacja i wyłączenie
 
@@ -29,7 +37,7 @@ Na postoju naciśnij przycisk na około 0,3 s i puść. Mów dopiero po sygnale 
 
 ## Rozpoznawanie
 
-Po krótkiej pauzie można dokończyć zdanie. M25 oznacza brak słów, M26 niepewny wynik, M27 brak pasującej komendy lub potrzebnego kontekstu. Jeśli lokalny model obsługuje gramatykę, niepewny tekst przechodzi dodatkowe rozpoznanie ze słownikiem poleceń. Drugi odczyt musi potwierdzić ten sam tekst. Przykładowe komendy to „daj głośniej”, „ścisz mi muzykę”, „ustaw mi temperaturę na dwadzieścia trzy stopnie” i „ile mamy stopni”. Ostatnie pytanie dotyczy nastaw klimatyzacji.
+Po krótkiej pauzie można dokończyć zdanie. M25 oznacza brak słów, M26 niepewny wynik, M27 brak pasującej komendy lub potrzebnego kontekstu. Jeśli lokalny model obsługuje gramatykę, niepewny tekst przechodzi dodatkowe rozpoznanie ze słownikiem poleceń. Drugi odczyt musi potwierdzić to samo znaczenie. Przykładowe komendy to „daj głośniej”, „ścisz mi muzykę”, „ustaw mi temperaturę na dwadzieścia trzy stopnie” i „ile mamy stopni”. Ostatnie pytanie dotyczy nastaw klimatyzacji.
 
 ## Stan po uruchomieniu
 

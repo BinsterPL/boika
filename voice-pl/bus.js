@@ -429,10 +429,11 @@ class CarController {
                 }
                 if (connId === null || connId === undefined) return false;
 
+                if(o.guard)o.guard();
                 const pf = await this.callMethodIfAvailable('mediaOverlay', 'playFile', {
                     path: wavPath,
                     languageCode: 7695972,
-                }, 3000);
+                }, 3000, o.guard);
                 if (!pf || !pf.ok || (pf.response && pf.response.EntError && pf.response.EntError !== 'OK' && pf.response.EntError !== 0)) {
                     return false;
                 }

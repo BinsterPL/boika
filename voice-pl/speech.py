@@ -57,6 +57,10 @@ wyrównaj temperatury|zamień temperatury|tryb komfort|tryb ciepły|tryb chłodn
         out.extend(('ustaw '+n+' stopni','ustaw temperaturę na '+n+' stopnie',n+' i pół'))
     for n in ('pół stopnia','jeden stopień','półtora stopnia','dwa stopnie','trzy stopnie'):
         out.extend(('cieplej o '+n,'chłodniej o '+n))
+    for zone in ('u kierowcy','u pasażera','w obu strefach'):
+        for action in ('zrób cieplej','zrób chłodniej','podnieś temperaturę','obniż temperaturę','ustaw dwadzieścia dwa stopnie'):
+            out.extend((action+' '+zone,zone+' '+action))
+    out.extend(('jest mi za zimno','czy możesz zrobić cieplej','zmień temperaturę na dwadzieścia jeden','daj trochę głośniej','ścisz mi muzykę','przycisz trochę radio','pokaż temperaturę','cofnij ostatnią zmianę','proszę','trochę','nie rób tego'))
     return out
 
 def candidate(result):
@@ -65,6 +69,20 @@ def candidate(result):
     text=result.get('text','').strip()
     ok=bool(text and scores and '[unk]' not in text and min(scores)>=0.68 and sum(scores)/len(scores)>=0.82)
     return dict(text=text,ok=ok)
+
+def best_mic(pcm,rate):
+    # Compare speech-band level variation against the steady cabin noise floor.
+    def score(samples):
+        step=rate//25
+        power=sorted(sum(v*v for v in samples[i:i+step])/step for i in range(0,len(samples)-step+1,step))
+        if not power:return 0
+        low=power[len(power)//5]
+        high=power[len(power)*9//10]
+        if high<10000:return 0
+        clipped=sum(abs(x)>32000 for x in samples)/len(samples)
+        return (high+2500)/(low+2500)/(1+100*clipped)
+    left,right=pcm[::2],pcm[1::2]
+    return right if score(right)>max(2,1.35*score(left)) else left
 
 def recognize():
     lib=c.CDLL(str(MODEL/'libvosk.so'))
@@ -78,7 +96,7 @@ def recognize():
         rate=f.getframerate()
         if rate not in (16000,24000) or f.getsampwidth()!=2 or f.getnchannels() not in (1,2):raise ValueError('audio')
         pcm=array.array('h',f.readframes(rate*5))
-        if f.getnchannels()==2:pcm=pcm[::2]
+        if f.getnchannels()==2:pcm=best_mic(pcm,rate)
     if rate==24000:
         pcm=array.array('h',((pcm[i]+pcm[i+1])//2 for i in range(0,len(pcm)-1) if i%3!=2))
     data=pcm.tobytes()
@@ -98,6 +116,7 @@ def recognize():
         try:
             second=decode(func('recognizer_new_grm',P,P,F,S)(model,16000,grammar))
             main['ok']=second['ok'] and second['text']==main['text']
+            if second['ok'] and not main['ok']:main['alternative']=second['text']
         except (ValueError,TypeError):
             pass
     print(json.dumps(main))

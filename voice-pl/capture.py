@@ -331,7 +331,8 @@ def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels
     asound = _load_asound()
     hw_rate = int(rate)
     hw_ch = max(1, int(hw_channels))
-    out_channels = 2 if hw_ch >= 2 else 1
+    # Only actual microphones. The second channel of 1MIC_1REF is speaker audio.
+    out_channels = 2 if '2MIC_' in device and hw_ch >= 2 else 1
     max_dur = max(1.5, min(6.0, float(duration_sec)))
     use_early_vad = max_dur >= 2.8
 

@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('fs'),cp=require('child_process'),crypto=require('crypto');
 const root='/var/opt/bimmer-voice-pl/state';
-const sha={lib:'25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f',
+const sha={tts:'08721baf27d13d461f6be6eed9a65277e70d68234ff484fd8b9897b222cdcb6d',lib:'25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f',
  pl:'c4cd16498ea544f446f9e9a55cbd602b71cfe5a2b6f2b0834d81e1b6fce15f0d'};
 const network=require('./network'),options=network.options();
 function download(key){
@@ -48,3 +48,14 @@ async function prepare(py,status){
  await new Promise((resolve,reject)=>cp.execFile(py,[__dirname+'/speech.py','install'],{timeout:110000},e=>e?reject(Error('Blad instalacji modelu')):resolve()));
 }
 module.exports=prepare;
+
+prepare.voice=async function(py){
+ if(fs.existsSync(root+'/tts-024/ready'))return;
+ if(!fs.existsSync(root+'/tts.zip')){
+  if(!network.pickUid(options))throw Error('UID');
+  await new Promise(resolve=>setTimeout(resolve,6000));
+  await download('tts');
+ }
+ await new Promise((resolve,reject)=>cp.execFile(py,[__dirname+'/speak.py','install'],
+  {timeout:90000,env:Object.assign({},process.env,{PYTHONUTF8:'1'})},e=>e?reject(e):resolve()));
+};
