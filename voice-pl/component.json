@@ -2,8 +2,8 @@
   "id": "bimmer-voice-pl",
   "kind": "tool",
   "title": "Bimmer Voice PL",
-  "version": "0.2.3",
-  "description": "Eksperymentalna usługa root. Polskie komendy, dwie strefy, profile temperatury i głośność. Wymaga pobrania modelu.",
+  "version": "0.2.4",
+  "description": "Polski asystent głosowy. Okno odpowiedzi przez MGU Render, dwutonowy sygnał i sterowanie temperaturą. Eksperymentalna usługa root.",
   "mguHmi": [
     "ID7"
   ],
@@ -61,6 +61,18 @@
     },
     {
       "path": "voice.js",
+      "mode": "0644"
+    },
+    {
+      "path": "overlay.js",
+      "mode": "0644"
+    },
+    {
+      "path": "fonts/inter-pl.json",
+      "mode": "0644"
+    },
+    {
+      "path": "fonts/OFL.txt",
       "mode": "0644"
     }
   ],

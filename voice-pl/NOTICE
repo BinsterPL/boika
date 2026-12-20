@@ -1,3 +1,4 @@
+overlay.js adapts ipa-overlay.js from the same upstream revision listed below. Polish layout, bounded display time and status integration added. The Inter glyph atlas is covered by fonts/OFL.txt.
 Derived from marilykinson-glitch/bmw-voice 7e7a4e8, modified for BimmerGPT PL. See NOTICE and LICENSE.
 https://github.com/marilykinson-glitch/bmw-voice/tree/7e7a4e83cbc6c1dd8616a1b67ce83223e71f34b6/tools/bmw-voice
 Adaptacja z dnia 2026-12-20. Zmiany w bus.js, mic.js, capture.py i network.js obejmują ograniczenie funkcji do obsługi przycisku, audio i klimatu oraz oddzielenie pobierania modelu. Kod dodatku na warunkach GPL-3.0-or-later zgodnie z deklaracją component.json oryginału. Poniżej zachowana oryginalna nota.

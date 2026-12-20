@@ -139,9 +139,10 @@ startupChecks().catch(e=>{console.error(e);process.exitCode=1;});
 async function sessionTest(){
  const events=[];
  let routes=0;
- const ctx={setTimeout,Date,stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
+ const ctx={setTimeout,Date,show:()=>{},message:'',stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
   status:s=>events.push(s),clearVoice:()=>{},cue:async name=>{events.push(name);return false;},
   python:()=>{events.push('unexpected capture');},car:{
+   closeSpeechDialog:async()=>events.push('closeDialog'),
    callMethodIfAvailable:async(key,method)=>events.push(method),
    connectAudioRoute:async()=>++routes===1?null:{created:true,connId:7},
    disconnectAudioRoute:async id=>events.push(id)
@@ -149,9 +150,58 @@ async function sessionTest(){
  vm.runInNewContext(source.slice(source.indexOf('async function listen('),source.indexOf('function button(')),ctx);
  await ctx.run();
  assert.equal(routes,2);
- assert(events.includes('abortPrompt')&&events.includes('abortRecognition')&&events.includes('abort'));
+ assert(events.includes('closeDialog')&&events.includes('abortPrompt')&&events.includes('abortRecognition')&&events.includes('abort'));
  assert(events.includes(7)&&events.includes('M22 Brak sygnalu startu'));
  assert(!events.includes('unexpected capture'));
  console.log('OEM prompt, audio retry and no capture without cue OK');
 }
 sessionTest().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function panelChecks(){
+ const {answer}=require('./voice');
+ const line=answer({type:'temp',before:[21.5,20],after:[22.5,20]});
+ assert.equal(line,'Cieplej u kierowcy z 21,5 do 22,5 °C');
+ const popup=new (require('./overlay').IpaOverlay)();
+ const sent=[];
+ popup._write=b=>sent.push(b);
+ popup.ready=popup.placed=true;
+ popup.present('listen','','Słucham…');
+ popup.present('result','zimno mi',line);
+ assert(sent.some(b=>b.readUInt32LE(0)===4));
+ assert.equal(sent.filter(b=>b.readUInt32LE(0)===7).length,2);
+ assert.equal(popup.visible,true);
+ popup.hide();
+ assert.equal(popup.headline,'');assert.equal(popup.visible,false);
+ const lastFrame=sent.pop();
+ assert.equal(lastFrame.readUInt32LE(0),3);assert.equal(lastFrame.readUInt32LE(8),0);
+ const bus=new (require('./bus').CarController)({});
+ bus.proxyIfaceMap.speechDialog='dialog';
+ const methods={abortDialog:{inputs:[{name:'id'}]},cancelDialog:{inputs:[]}};
+ bus.db={interfaces:{dialog:{methods}}};
+ let invoked;
+ bus.callMethodIfAvailable=async(k,m)=>{invoked=m;return {ok:true};};
+ assert(await bus.closeSpeechDialog(()=>{}));assert.equal(invoked,'cancelDialog');
+ delete methods.cancelDialog;
+ assert.equal(await bus.closeSpeechDialog(()=>{}),false);
+ const sound={Buffer,Math,dir:'',fs:{writeFileSync:(p,b)=>sound.wav=b,chmodSync:()=>{}}};
+ vm.runInNewContext(source.slice(source.indexOf('function tone('),source.indexOf('function blocked(')),sound);
+ sound.tone('start',780,2);
+ let peak=0;
+ for(let i=44;i<sound.wav.length;i+=4)peak=Math.max(peak,Math.abs(sound.wav.readInt16LE(i)));
+ assert(peak>8900&&peak<=9000);
+ assert.equal(sound.wav.length,44+48000*0.28*4|0);
+ console.log('Polish overlay, dialog method selection and WAV peak OK',peak);
+}
+panelChecks().catch(e=>{console.error(e);process.exitCode=1;});
+
+for(const [phrase,equivalent] of [
+ ['daj głośniej','głośniej'],['zrób muzykę ciszej','ciszej'],['radio głośniej','głośniej'],
+ ['podgłoś radio','głośniej'],['ścisz mi muzykę','ciszej'],['ile mamy stopni','pokaż temperatury'],
+ ['ustaw mi temperaturę na dwadzieścia trzy stopnie','ustaw 23'],
+ ['ustaw temperaturę u pasażera na dwadzieścia dwa','ustaw 22 u pasażera'],
+ ['obniż temperaturę do dwudziestu stopni','ustaw 20']
+]){
+ assert(parse(equivalent));assert.deepStrictEqual(parse(phrase),parse(equivalent),phrase);
+}
+assert.equal(parse('nie daj głośniej'),null);
+console.log('Additional Polish phrases OK');

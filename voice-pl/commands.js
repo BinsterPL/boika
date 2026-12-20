@@ -11,6 +11,9 @@ for(let i=18;i<=28;i++){
  }
 }
 function target(s){
+ const genitive=['osiemnastu','dziewietnastu','dwudziestu','dwudziestu jeden','dwudziestu dwoch','dwudziestu trzech','dwudziestu czterech','dwudziestu pieciu','dwudziestu szesciu','dwudziestu siedmiu','dwudziestu osmiu'];
+ const index=genitive.indexOf(s.replace(/ stopni(?: celsjusza)?$/,''));
+ if(index>=0)return index+18;
  return numbers.get(s.replace(/ (?:stopni|stopnie|stopien|stopnia)(?: celsjusza)?$/,''));
 }
 const zones=[
@@ -19,9 +22,20 @@ const zones=[
  ['both','w obu strefach|na obie strefy|obie strefy|po obu stronach|dla obu stron|w calym aucie|w calym samochodzie|dla wszystkich|dla nas obojga']
 ].map(([key,text])=>[key,new RegExp('^(?:'+text+') (.+)$'),new RegExp('^(.+) (?:'+text+')$')]);
 function parse(input,last){
- const s=input.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ let s=input.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/(\d),(\d)/g,'$1.$2').replace(/[,!?]/g,' ').replace(/\s+/g,' ').trim().replace(/\.$/,'')
-  .replace(/^(?:prosze |bmw |bimer |hej bmw |czy mozesz |mozesz |poprosze )+/,'').replace(/ (?:prosze|poprosze)$/,'');
+  .replace(/^(?:prosze cie |prosze |bmw |bimer |hej bmw |czy mozesz |mozesz |poprosze )+/,'').replace(/ (?:prosze|poprosze)$/,'');
+ s=s.replace(/^(?:zrob|daj|ustaw) (?:muzyke|radio) (ciszej|glosniej)$/,'$1')
+  .replace(/^(?:muzyka|radio) (ciszej|glosniej)$/,'$1')
+  .replace(/^(?:daj|ustaw|zrob) (?:troche )?(ciszej|glosniej)$/,'$1')
+  .replace(/^(podglos|poglos|podglosnic|poglosnic|podglosnij mi|pod glosnij)( |$)/,'podglosnij$2')
+  .replace(/^(scisz mi|przycisz mi|sciszyc|przyciszyc)( |$)/,'scisz$2')
+  .replace(/^(?:ustaw|zmien) mi /,'ustaw ')
+  .replace(/^(?:ustaw |zmien )?(?:temperature|klimatyzacje|klime) (?:na )?(u pasazera|u kierowcy|w obu strefach) (?:na )?(.+)$/,'$1 ustaw $2')
+  .replace(/^(?:zwieksz|podnies) temperature do /,'ustaw ')
+  .replace(/^(?:zmniejsz|obniz) temperature do /,'ustaw ')
+  .replace(/^(?:ustaw |zmien )?temperature na /,'ustaw ')
+  .replace(/^(?:ile jest stopni|ile mamy stopni|jaka temperatura|pokaz ustawione temperatury)$/,'pokaz temperatury');
  if(/^(anuluj|stop|nic|niewazne|nic nie zmieniaj|zostaw jak jest|odwolaj|zrezygnuj|przerwij|jednak nie|nie zmieniaj)$/.test(s))return {type:'cancel'};
  if(/^(cofnij|cofnij zmiane|cofnij ostatnia zmiane|przywroc poprzednie ustawienie|wroc do poprzedniego ustawienia|wroc do poprzednich ustawien|przywroc jak bylo|wroc jak bylo)$/.test(s))return {type:'undo'};
  if(/^(jeszcze|jeszcze troche|jeszcze raz|powtorz zmiane|tak samo jeszcze raz|jeszcze jeden stopien)$/.test(s)){
@@ -31,7 +45,7 @@ function parse(input,last){
  }
  if(/^(pomoc|co potrafisz|jakie znasz komendy|pokaz komendy|lista komend|co moge powiedziec)$/.test(s))return {type:'help'};
  if(/^(jaka jest glosnosc|jaki jest poziom glosnosci|pokaz glosnosc|podaj glosnosc|sprawdz glosnosc|jak glosno gra muzyka)$/.test(s))return {type:'volume',query:true};
- const audio=s.match(/^(?:(troche|delikatnie|duzo|znacznie) )?(ciszej|glosniej|przycisz|scisz|podglosnij|poglosnij|zwieksz glosnosc|zmniejsz glosnosc|zrob ciszej|zrob glosniej|jest za glosno|za glosno|za cicho|jest za cicho|muzyka jest za glosna|muzyka jest za cicha)(?: muzyke| radio| dzwiek)?(?: o (jeden|dwa|trzy|cztery|piec|[1-5])(?: poziom| poziomy| poziomow| punkty| punktow| punkt)?)?$/);
+ const audio=s.match(/^(?:(troche|delikatnie|duzo|znacznie) )?(ciszej|glosniej|przycisz|scisz|podglosnij|poglosnij|zwieksz glosnosc|zmniejsz glosnosc|zrob ciszej|zrob glosniej|jest za glosno|za glosno|za cicho|jest za cicho|muzyka jest za glosna|muzyka jest za cicha)(?: muzyke| radio| dzwiek| glos| muzyka)?(?: o (jeden|dwa|trzy|cztery|piec|[1-5])(?: poziom| poziomy| poziomow| punkty| punktow| punkt)?)?$/);
  if(audio){
   if(audio[1]&&audio[3])return null;
   const step=audio[3]?Number(audio[3])||units.indexOf(audio[3]):!audio[1]?3:/duzo|znacznie/.test(audio[1])?5:1;
@@ -58,7 +72,7 @@ function parse(input,last){
  const preset=p.match(/^(?:ustaw |wlacz )?(?:profil|tryb) (komfort|chlodny|cieply)$/);
  if(preset)return Object.assign(temp,{absolute:({komfort:22,chlodny:20,cieply:24})[preset[1]]});
  p=p.replace(/^(?:jest mi |mi jest |jest |mi |mam |bardzo |troche |strasznie |tu |tutaj )+/,'').replace(/(?: mi| tutaj| w aucie| w samochodzie| w kabinie)+$/,'');
- const n=target(p.replace(/^(?:ustaw temperature|zmien temperature|ustaw klimatyzacje|ustaw klime|klimatyzacja|temperatura|ustaw|chce miec|daj|chce) (?:na )?/,''));
+ const n=target(p.replace(/^(?:ustaw temperature|ustaw na temperature|zmien temperature|ustaw klimatyzacje|ustaw klime|klimatyzacja|temperatura|ustaw|chce miec|daj|chce) (?:na )?/,''));
  if(n!==undefined)return Object.assign(temp,{absolute:n});
  p=p.replace(/^(?:o )?(poltora|pol|jeden|dwa|trzy|0\.5|1\.5|[123])(?: stopien| stopnie| stopnia| stopni)? (cieplej|chlodniej|zimniej)$/,'$2 o $1');
  const step=p.match(/(?:^| )(?:o )?(poltora|pol|jeden|dwa|trzy|0\.5|1\.5|[123])(?: stopien| stopnie| stopnia| stopni)?$/);
@@ -69,7 +83,7 @@ function parse(input,last){
  }
  if(!step&&/^(plus|minus|obniz|podnies)$/.test(p))return null;
  if(/^(goraco|za cieplo|za goraco|cieplo|chlodniej|zimniej|ochlodz|zrob chlodniej|zrob zimniej|obniz temperature|zmniejsz temperature|schlodz auto|za duszno|duszno|parno|schlodz wnetrze|schlodz samochod|ochlodz kabine|daj chlodniej|daj zimniej|chce chlodniej|zejdz z temperatura|temperatura w dol|minus|obniz|zmniejsz ogrzewanie)$/.test(p))return Object.assign(temp,{delta:-amount});
- if(/^(zimno|za zimno|za chlodno|chlodno|cieplej|zrob cieplej|podnies temperature|zwieksz temperature|ogrzej auto|podgrzej|marzne|zmarzlem|zmarzlam|ogrzewaj|ogrzej wnetrze|ogrzej kabine|ogrzej samochod|daj cieplej|chce cieplej|podkrec ogrzewanie|temperatura w gore|plus|podnies)$/.test(p))return Object.assign(temp,{delta:amount});
+ if(/^(zimno|za zimno|grzej|za chlodno|chlodno|cieplej|zrob cieplej|podnies temperature|zwieksz temperature|ogrzej auto|podgrzej|marzne|zmarzlem|zmarzlam|ogrzewaj|ogrzej wnetrze|ogrzej kabine|ogrzej samochod|daj cieplej|chce cieplej|podkrec ogrzewanie|temperatura w gore|plus|podnies)$/.test(p))return Object.assign(temp,{delta:amount});
  return null;
 }
 function temperature(raw){

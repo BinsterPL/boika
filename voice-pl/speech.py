@@ -45,6 +45,27 @@ def install():
     stage.rename(MODEL)
     for f in ('lib.zip','pl.zip'):(ROOT/f).unlink()
 
+def phrases():
+    base = """[unk]|nie|nie zmieniaj|anuluj|cofnij|cofnij zmianę|pomoc|jeszcze trochę|jeszcze raz
+zimno mi|gorąco mi|ciepło mi|jest mi zimno|jest mi za gorąco|cieplej|chłodniej|zimniej|grzej|schłodź auto
+podnieś temperaturę|obniż temperaturę|zwiększ temperaturę|zmniejsz temperaturę|zrób cieplej|zrób chłodniej
+głośniej|ciszej|ścisz radio|podgłośnij radio|ścisz muzykę|podgłośnij muzykę|przycisz muzykę|zwiększ głośność|zmniejsz głośność
+jaka jest głośność|pokaż temperatury|jaka jest temperatura|ile jest stopni|zapamiętaj temperatury|przywróć moje temperatury
+wyrównaj temperatury|zamień temperatury|tryb komfort|tryb ciepły|tryb chłodny|dla pasażera|u kierowcy|u pasażera|w obu strefach"""
+    out=base.replace('\n','|').split('|')
+    for n in ('osiemnaście','dziewiętnaście','dwadzieścia','dwadzieścia jeden','dwadzieścia dwa','dwadzieścia trzy','dwadzieścia cztery','dwadzieścia pięć','dwadzieścia sześć','dwadzieścia siedem','dwadzieścia osiem'):
+        out.extend(('ustaw '+n+' stopni','ustaw temperaturę na '+n+' stopnie',n+' i pół'))
+    for n in ('pół stopnia','jeden stopień','półtora stopnia','dwa stopnie','trzy stopnie'):
+        out.extend(('cieplej o '+n,'chłodniej o '+n))
+    return out
+
+def candidate(result):
+    words=result.get('result',[])
+    scores=[w.get('conf',0) for w in words]
+    text=result.get('text','').strip()
+    ok=bool(text and scores and '[unk]' not in text and min(scores)>=0.68 and sum(scores)/len(scores)>=0.82)
+    return dict(text=text,ok=ok)
+
 def recognize():
     lib=c.CDLL(str(MODEL/'libvosk.so'))
     P,S,I,F=c.c_void_p,c.c_char_p,c.c_int,c.c_float
@@ -60,18 +81,26 @@ def recognize():
         if f.getnchannels()==2:pcm=pcm[::2]
     if rate==24000:
         pcm=array.array('h',((pcm[i]+pcm[i+1])//2 for i in range(0,len(pcm)-1) if i%3!=2))
-    rec=func('recognizer_new',P,P,F)(model,16000)
-    if not rec:raise ValueError('recognizer')
-    func('recognizer_set_words',None,P,I)(rec,1)
     data=pcm.tobytes()
-    func('recognizer_accept_waveform',I,P,S,I)(rec,data,len(data))
-    result=json.loads(func('recognizer_final_result',S,P)(rec))
-    words=result.get('result',[])
-    if not words or min(w.get('conf',0) for w in words)<0.68 or sum(w['conf'] for w in words)/len(words)<0.82:
-        print('')
-    else:
-        print(result['text'].encode('utf8').decode('utf8'))
-    func('recognizer_free',None,P)(rec)
+    def decode(rec):
+        if not rec:raise ValueError('recognizer')
+        try:
+            func('recognizer_set_words',None,P,I)(rec,1)
+            if func('recognizer_accept_waveform',I,P,S,I)(rec,data,len(data))<0:
+                raise ValueError('waveform')
+            return candidate(json.loads(func('recognizer_final_result',S,P)(rec)))
+        finally:
+            func('recognizer_free',None,P)(rec)
+    main=decode(func('recognizer_new',P,P,F)(model,16000))
+    # A second pass may confirm the words, never invent a different command.
+    if not main['ok'] and main['text'] and (MODEL/'graph/HCLr.fst').is_file() and hasattr(lib,'vosk_recognizer_new_grm'):
+        grammar=json.dumps(phrases(),ensure_ascii=False).encode('utf-8')
+        try:
+            second=decode(func('recognizer_new_grm',P,P,F,S)(model,16000,grammar))
+            main['ok']=second['ok'] and second['text']==main['text']
+        except (ValueError,TypeError):
+            pass
+    print(json.dumps(main))
     func('model_free',None,P)(model)
 
 if __name__=='__main__':

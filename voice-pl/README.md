@@ -1,4 +1,4 @@
-# Bimmer Voice PL 0.2.3
+# Bimmer Voice PL 0.2.4
 
 Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Nie został uruchomiony ani sprawdzony w samochodzie. To lokalny zestaw komend po polsku, bez konwersacji z ChatGPT i bez syntezy mowy. Sygnały dźwiękowe i ekran w Lab przekazują wynik.
 
@@ -9,10 +9,16 @@ Jeśli wersja 0.2.0 zgłasza brak mgu-uplink 1.1.1, odśwież źródło i wybier
 1. Na postoju odśwież źródło BinsterPL/boika na gałęzi mgu-store. Zainstaluj osobno narzędzie **Bimmer Voice PL**. Pakiet wymaga mgu-deploy 0.7.11, mgu-python 1.0.2 oraz mgu-uplink 0.6.0 lub zgodnych nowszych wersji. Nie uruchamiaj równolegle innego zamiennika asystenta.
 2. Zapewnij internet przez MGU Uplink na czas pobrania silnika Vosk i polskiego modelu (około 60 MB). Pliki pobiera osobny proces bez uprawnień roota przez HTTPS z files.pythonhosted.org i alphacephei.com. Przed rozpakowaniem sprawdzane są sumy SHA-256. Po błędzie usługa ponawia przygotowanie po dwóch minutach. Rozpoznawanie działa lokalnie.
 3. Opcjonalnie zaktualizuj BimmerGPT Lab do 0.2.5 i otwórz **Głos i temperatura**. Brak widocznego stanu może oznaczać także ograniczenia dostępu aplikacji do /run. Ekran Lab nie jest wymagany do działania usługi.
-4. Po komunikacie gotowości naciśnij i puść przycisk mikrofonu w ciągu 0,7 s. Dopiero po sygnale powiedz jedno krótkie polecenie. Każda kolejna wypowiedź wymaga nowego naciśnięcia. Dwa sygnały oznaczają obsłużenie polecenia. Po zmianie ustawień wymagany jest zgodny odczyt z BMW. Niski dźwięk oznacza błąd lub brak potwierdzenia. Przed powtórzeniem sprawdź panel, bo samochód mógł wykonać polecenie mimo braku odpowiedzi.
+4. Po komunikacie gotowości naciśnij i puść przycisk mikrofonu w ciągu 0,7 s. Dopiero po sygnale powiedz jedno krótkie polecenie. Każda kolejna wypowiedź wymaga nowego naciśnięcia. Dwa jednakowe tony po wypowiedzi oznaczają obsłużenie polecenia. Po zmianie ustawień wymagany jest zgodny odczyt z BMW. Niski dźwięk oznacza błąd lub brak potwierdzenia. Przed powtórzeniem sprawdź panel, bo samochód mógł wykonać polecenie mimo braku odpowiedzi.
 5. Aby wyłączyć usługę, odinstaluj **Bimmer Voice PL** w MGU Store. Samo zamknięcie lub usunięcie Lab pozostawia usługę aktywną. Usunięcie dodatku nie cofa ustawień klimatyzacji i głośności.
 
-## Naciśnięcie MIC w wersji 0.2.3
+## Okno asystenta i sygnał startu
+
+Wersja 0.2.4 korzysta z narzędzia Renderer (mgu-render) lub zgodnego renderd. Bez niego sterowanie działa jak wcześniej, ale okno nie pojawi się. W Lab może wtedy być widoczny komunikat „Brak okna”. Przy krótkim kliknięciu dodatek próbuje zamknąć okno dialogu mowy BMW, jeśli oprogramowanie udostępnia odpowiednią metodę bez parametrów. Fabryczny komunikat może nadal się pojawić.
+
+Dwutonowy sygnał startowy jest mocniejszy. Głośność muzyki pozostaje bez zmian. Mów po drugim tonie. Karta pokazuje stan nasłuchu, rozpoznaną wypowiedź i wynik przez około 6 sekund po odpowiedzi. Wynik zmiany zawiera wartości potwierdzone odczytem. Tekst wypowiedzi mogą zobaczyć pasażerowie. Nie trafia do pliku statusu. Karta nie przejmuje dotyku.
+
+## Naciśnięcie MIC
 
 Na postoju naciśnij przycisk na około 0,3 s i puść. Mów dopiero po sygnale dodatku. Fabryczny komunikat BMW może nadal być widoczny. Aplikacja podejmuje dwie ograniczone czasowo próby przerwania fabrycznej sesji po krótkim kliknięciu. Sam dialog BMW nie uruchamia mikrofonu.
 
@@ -20,6 +26,10 @@ Na postoju naciśnij przycisk na około 0,3 s i puść. Mów dopiero po sygnale 
 - M14 i M15 oznaczają blokadę podczas wykrytej rozmowy lub cofania.
 - M21 oznacza brak toru mikrofonu, M22 brak sygnału startu, M23 brak nagrania, M24 błąd rozpoznawania.
 - Jeżeli po naciśnięciu cały czas widać „Gotowy”, dodatek mógł nie otrzymać zdarzenia. Wróć do ekranu Głos i temperatura po zamknięciu fabrycznego okna.
+
+## Rozpoznawanie
+
+Po krótkiej pauzie można dokończyć zdanie. M25 oznacza brak słów, M26 niepewny wynik, M27 brak pasującej komendy lub potrzebnego kontekstu. Jeśli lokalny model obsługuje gramatykę, niepewny tekst przechodzi dodatkowe rozpoznanie ze słownikiem poleceń. Drugi odczyt musi potwierdzić ten sam tekst. Przykładowe komendy to „daj głośniej”, „ścisz mi muzykę”, „ustaw mi temperaturę na dwadzieścia trzy stopnie” i „ile mamy stopni”. Ostatnie pytanie dotyczy nastaw klimatyzacji.
 
 ## Stan po uruchomieniu
 

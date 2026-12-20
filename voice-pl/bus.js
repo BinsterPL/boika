@@ -340,6 +340,20 @@ class CarController {
         }
     }
 
+    async closeSpeechDialog(guard) {
+        const name=this.proxyIfaceMap.speechDialog;
+        const iface=name&&this.db.interfaces[name];
+        if(!iface||!iface.methods)return false;
+        for(const m of ['abortDialog','cancelDialog','stopDialog','abort']){
+            const spec=iface.methods[m];
+            if(!spec||!Array.isArray(spec.inputs)||spec.inputs.length)continue;
+            guard();
+            const r=await this.callMethodIfAvailable('speechDialog',m,{},180,guard);
+            return r.ok;
+        }
+        return false;
+    }
+
     async connectAudioRoute(amRoute) {
         if (!amRoute || !(await this.isProxyAvailable('audioCmd'))) return null;
         try {
@@ -477,7 +491,7 @@ class CarController {
           ['connect','disconnect','getListMainSinks','setVolume'],null,'1');
         addBinding('mediaOverlay','de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer',[],['playFile'],null,'OapGenericOverlay');
         addBinding('voicePrompt','de.bmw.infotainment.speech.voiceprompt.VoicePrompt',[],['abort']);
-        addBinding('speechDialog','de.bmw.infotainment.speech.dialog.Dialog',['dialogState'],[],
+        addBinding('speechDialog','de.bmw.infotainment.speech.dialog.Dialog',['dialogState'],['abortDialog','cancelDialog','stopDialog','abort'],
           (f,v,initial)=>{if(!initial && this.opts.dialog)this.opts.dialog(v);},'HMISpeechHU');
         addBinding('speechRecognizer','de.bmw.infotainment.speech.recognizer.Recognizer',[],['abortRecognition'],null,'PALSpeechHU');
         addBinding('speechPrompter','de.bmw.infotainment.speech.prompter.Prompter',[],['abortPrompt'],null,'PALSpeechHU');
