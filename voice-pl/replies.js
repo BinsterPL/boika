@@ -25,6 +25,9 @@ function spoken(cmd,r){
  return action+' temperaturę '+(i?'pasażera':'kierowcy')+'. Teraz '+degree(r.after[i])+'.';
 }
 function failure(s){
+ if(/^M28/.test(s))return 'Rozpoznawanie trwało za długo. Powtórz polecenie.';
+ if(/^M24/.test(s))return 'Błąd rozpoznawania mowy. Spróbuj ponownie.';
+ if(/^M23/.test(s))return 'Nie udało się nagrać polecenia.';
  if(/^M25/.test(s))return 'Nie słyszę polecenia. Spróbuj jeszcze raz.';
  if(/^M26/.test(s))return 'Nie mam pewności. Powtórz, proszę.';
  if(/^M27/.test(s))return 'Nie znam tej komendy. Powiedz: pomoc.';

@@ -450,7 +450,7 @@ class IpaOverlay {
 
     _scheduleTopReassertions() {
         while (this.reassertTimers.length) clearTimeout(this.reassertTimers.pop());
-        [120, 320, 680].forEach((delayMs) => {
+        [120, 680, 2200, 4200, 5800, 8200, 11000, 13500].forEach((delayMs) => {
             const t = setTimeout(() => {
                 if (this.phase === 'hidden' || !this.ready || !this.placed) return;
                 this._write(u32Msg(M.SHOW, [1]));
@@ -478,7 +478,7 @@ class IpaOverlay {
         this.headline=heard || '';
         this.subline=reply || '';
         if(this.ready)this._renderAndSend(true);
-        if(phase==='start')this._scheduleTopReassertions();
+        this._scheduleTopReassertions();
         this.hideTimer=setTimeout(()=>this.hide(),phase==='result'||phase==='error'?6000:30000);
         this.hideTimer.unref();
     }

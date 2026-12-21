@@ -1,6 +1,12 @@
-# Bimmer Voice PL 0.3.1
+# Bimmer Voice PL 0.3.2
 
-Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Wersja 0.3.1 wymaga jeszcze weryfikacji w samochodzie. Rozpoznaje lokalne komendy i odczytuje wyniki po polsku. Nie prowadzi swobodnej rozmowy z ChatGPT.
+Eksperymentalny dodatek do MGU Store dla iDrive 7 SP18 (Linux x86_64). Kod powstał z myślą o F44. Wersja 0.3.2 wymaga jeszcze weryfikacji w samochodzie. Rozpoznaje lokalne komendy i odczytuje wyniki po polsku. Nie prowadzi swobodnej rozmowy z ChatGPT.
+
+## Nasłuch w 0.3.2
+
+Na postoju naciśnij krótko MIC. Aplikacja otwiera mikrofon przed sygnałem i uruchamia nagrywanie dopiero po nim. Mów po drugim tonie. Model ładuje się podczas nagrywania i jest zwalniany po każdej próbie. Po wykryciu mowy nagrywanie może zakończyć się po 0,85 s ciszy, najwcześniej po 1,5 s. Limit nagrania wynosi 6 s. Aplikacja ponawia wyświetlenie karty podczas nasłuchu i rozpoznawania.
+
+M28 oznacza przekroczenie 14 s oczekiwania na wynik po nagraniu. Przy M25, M26, M27 lub M28 aplikacja nie wysyła ustawień do auta. Jeśli pojawi się „Ty”, sprawdź rozpoznany tekst na karcie. Przy „zimno mi” oczekiwana zmiana po stronie kierowcy wynosi +1 °C.
 
 ## Przyciszanie muzyki w 0.3.1
 

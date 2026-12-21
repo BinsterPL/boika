@@ -21,6 +21,7 @@ function answer(r){
  return (r.after[i]>r.before[i]?'Cieplej':'Chłodniej')+(i?' u pasażera':' u kierowcy')+
   ' z '+fmt(r.before[i])+' do '+fmt(r.after[i])+' °C';
 }
+const stage=require('./staged');
 const replies=require('./replies');
 car.music=new (require('./duck').Music)(car);
 car.settings=require('./preferences').open('/var/opt/bimmer-voice-pl/state/preferences.json');
@@ -51,7 +52,7 @@ async function respond(text,error){
 function status(s){
  message=s;
  const path=dir+'status.json';
- const label=message.startsWith('0.3.1 Gotowy')?'0.3.1 Gotowy / PL: '+voiceStatus+(panel.ready?'':' / brak okna'):message;
+ const label=message.startsWith('0.3.2 Gotowy')?'0.3.2 Gotowy / PL: '+voiceStatus+(panel.ready?'':' / brak okna'):message;
  fs.writeFileSync(path+'.new',JSON.stringify({time:Date.now(),message:label}));
  fs.chmodSync(path+'.new',0o644);fs.renameSync(path+'.new',path);
 }
@@ -95,16 +96,34 @@ async function listen(){
   route=await car.connectAudioRoute(stream.amRoute);
  }
  if(!route)throw Error('M21 Brak toru mikrofonu');
+ let capture,decoder;
  try{
+  try{
+   guard();
+   capture=stage(mic.MGU_PYTHON,[__dirname+'/capture.py',stream.hw,wav,'6',String(stream.rate),String(stream.hwChannels),'--staged'],'M23 Brak nagrania z mikrofonu');
+   child=capture;
+   await capture.ready();
+   guard();
+   if(!await cue('start'))throw Error('M22 Brak sygnalu startu');
+   guard();
+   const recording=capture.go(9000);
+   try{
+    // Begin model loading while ALSA records. Decode only after atomic WAV write.
+    decoder=stage(mic.MGU_PYTHON,[__dirname+'/speech.py','recognize','--staged'],'M24 Blad rozpoznawania mowy');
+    status('Slucham...');show('listen','','Słucham…');
+   }finally{await recording;}
+  }finally{
+   if(capture)capture.kill();
+   child=decoder;
+   if(route.created)await car.disconnectAudioRoute(route.connId);
+  }
   guard();
-  if(!await cue('start'))throw Error('M22 Brak sygnalu startu');
-  guard();status('Slucham...');show('listen','','Słucham…');
-  await python(['capture.py',stream.hw,wav,'6',String(stream.rate),String(stream.hwChannels)],9000,'M23 Brak nagrania z mikrofonu');
+  status('Rozpoznaje polecenie');show('think','','Rozpoznaję polecenie…');
+  return await decoder.go(14000,'M28 Przekroczony czas rozpoznawania');
  }finally{
-  if(route.created)await car.disconnectAudioRoute(route.connId);
+  if(decoder)decoder.kill();
+  child=null;
  }
- status('Rozpoznaje polecenie');show('think','','Rozpoznaję polecenie…');
- return python(['speech.py','recognize'],14000,'M24 Blad rozpoznawania mowy');
 }
 async function run(){
  let heard='',pendingResult=null,completed=false;
@@ -131,6 +150,7 @@ async function run(){
   if(!input)throw Error('M25 Nie uslyszalem slow');
  
   const age=last?Date.now()-last.time:Infinity;
+  show('think',heard,'Sprawdzam polecenie…');
   const cmd=commands.parse(input,age>=0&&age<30000?last:null);
   if(!result.ok){
    const other=result.alternative&&commands.parse(result.alternative,age>=0&&age<30000?last:null);
@@ -282,7 +302,7 @@ async function main(){
    const state=await availability(car);
    if(!busy&&previous!==state){
     previous=state;down=0;ready=state==='full'||state==='audio';
-    status(state==='full'?'0.3.1 Gotowy. Nacisnij MIC na 0.3 s':
+    status(state==='full'?'0.3.2 Gotowy. Nacisnij MIC na 0.3 s':
       state==='audio'?'Gotowy - tylko audio. Brak Climate2':names[state]+' - czekam na iDrive');
    }
   }

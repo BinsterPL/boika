@@ -98,7 +98,7 @@ def best_mic(pcm,rate):
     left,right=pcm[::2],pcm[1::2]
     return right if score(right)>max(2,1.35*score(left)) else left
 
-def recognize():
+def recognize(staged=False):
     lib=c.CDLL(str(MODEL/'libvosk.so'))
     P,S,I,F=c.c_void_p,c.c_char_p,c.c_int,c.c_float
     def func(name,res,*args):
@@ -106,6 +106,8 @@ def recognize():
     func('set_log_level',None,I)(-1)
     model=func('model_new',P,S)(os.fsencode(MODEL))
     if not model:raise ValueError('model')
+    if staged and sys.stdin.readline() != "go\n":
+        return
     with wave.open('/run/bimmer-voice-pl/voice.wav','rb') as f:
         rate=f.getframerate()
         if rate not in (16000,24000) or f.getsampwidth()!=2 or f.getnchannels() not in (1,2):raise ValueError('audio')
@@ -138,4 +140,4 @@ def recognize():
 
 if __name__=='__main__':
     if sys.argv[1]=='install':install()
-    elif sys.argv[1]=='recognize':recognize()
+    elif sys.argv[1]=='recognize':recognize('--staged' in sys.argv)

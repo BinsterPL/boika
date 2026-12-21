@@ -156,7 +156,7 @@ startupChecks().catch(e=>{console.error(e);process.exitCode=1;});
 async function sessionTest(){
  const events=[];
  let routes=0;
- const ctx={setTimeout,Date,show:()=>{},respond:async()=>{},replies:{failure:s=>s},message:'',stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
+ const ctx={stage:()=>({ready:async()=>events.push('prepared'),go:()=>events.push('unexpected capture'),kill:()=>{}}),mic:{},__dirname,wav:'',setTimeout,Date,show:()=>{},respond:async()=>{},replies:{failure:s=>s},message:'',stream:{amRoute:{}},blocked:()=>false,guard:()=>{},
   status:s=>events.push(s),clearVoice:()=>{},cue:async name=>{events.push(name);return false;},
   python:()=>{events.push('unexpected capture');},car:{
    music:{begin:async()=>events.push('quiet'),finish:async()=>{events.push('restore');return true;}},
@@ -170,6 +170,7 @@ async function sessionTest(){
  assert.equal(routes,2);
  assert(events.includes('closeDialog')&&events.includes('abortPrompt')&&events.includes('abortRecognition')&&events.includes('abort'));
  assert(events.includes(7)&&events.includes('M22 Brak sygnalu startu'));
+ assert(events.indexOf('prepared')>=0&&events.indexOf('prepared')<events.indexOf('start'));
  assert(!events.includes('unexpected capture'));
  assert(events.indexOf('quiet')>=0&&events.indexOf('quiet')<events.indexOf('start'));
  assert.equal(events[events.length-1],'restore');
@@ -289,3 +290,36 @@ async function musicTests(){
  console.log('Music attenuation, restoration, volume commands, knob, mute, pause, source and call guards OK');
 }
 musicTests().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function micSession(ok){
+ const events=[],screens=[];
+ const ctx={Date,setTimeout,stream:{hw:'fake'},mic:{},__dirname,wav:'',last:null,
+  stage:(_,args)=>({ready:async()=>events.push('ready'),kill(){},go:async()=>{
+   events.push(args[0].split('/').pop());return JSON.stringify({text:'zimno mi',ok});
+  }}),car:{music:{begin:async()=>{},finish:async()=>true},connectAudioRoute:async()=>({}),
+   closeSpeechDialog:async()=>{},callMethodIfAvailable:async()=>{}},
+  clearVoice(){},guard(){},blocked:()=>false,show:(...args)=>screens.push(args),
+  cue:async()=>{events.push('cue');return true;},respond:async()=>{},replies,
+  status:s=>ctx.message=s,answer:require('./voice').answer,
+  commands:{parse,execute:async(car,cmd)=>{
+   assert.deepStrictEqual(cmd,temp(1));events.push('write');
+   return {type:'temp',before:[20.5,20.5],after:[21.5,20.5]};
+  }}};
+ vm.runInNewContext(source.slice(source.indexOf('async function listen('),source.indexOf('function button(')),ctx);
+ await ctx.run();
+ assert.deepEqual(events,['ready','cue','capture.py','speech.py'].concat(ok?['write']:[]));
+ const [phase,heard,msg]=screens.pop();
+ assert.equal(heard,'zimno mi');
+ assert.equal(phase,ok?'result':'error');
+ assert.match(msg,ok?/21,5/:/^M26/);
+}
+async function stages(){
+ const stage=require('./staged');
+ const proc=stage(process.execPath,['-e',"console.log('ready');process.stdin.once('data',v=>console.log(v.toString().trim()))"],'failed');
+ await proc.ready();assert.equal(await proc.go(2000),'go');proc.kill();
+ const slow=stage(process.execPath,['-e','setTimeout(()=>{},5000)'],'failed');
+ try{await assert.rejects(slow.go(60,'M28'),/M28/);}finally{slow.kill();}
+ await micSession(false);await micSession(true);
+ console.log('MIC ordering, decoder timeout, M26 no write and confirmed 20.5 to 21.5 OK');
+}
+stages().catch(e=>{console.error(e);process.exitCode=1;});

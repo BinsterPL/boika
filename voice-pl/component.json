@@ -2,8 +2,8 @@
   "id": "bimmer-voice-pl",
   "kind": "tool",
   "title": "Bimmer Voice PL",
-  "version": "0.3.1",
-  "description": "Polski asystent offline. Automatyczne przyciszanie muzyki na czas polecenia i odpowiedzi. Eksperymentalna usługa root.",
+  "version": "0.3.2",
+  "description": "Polski asystent offline. Przygotowanie mikrofonu przed sygnałem, równoległe ładowanie modelu i dokładniejsze komunikaty. Eksperymentalna usługa root.",
   "mguHmi": [
     "ID7"
   ],
@@ -89,6 +89,10 @@
     },
     {
       "path": "duck.js",
+      "mode": "0644"
+    },
+    {
+      "path": "staged.js",
       "mode": "0644"
     }
   ],

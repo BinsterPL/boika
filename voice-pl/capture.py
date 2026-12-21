@@ -88,8 +88,9 @@ def _open_alsa_capture(asound, device, hw_rate, hw_ch):
         asound.snd_pcm_close(pcm)
         err = asound.snd_strerror(rc).decode("utf-8", "replace")
         raise RuntimeError(f"snd_pcm_set_params({device}, ch={hw_ch}, rate={hw_rate}): {err} ({rc})")
-    asound.snd_pcm_prepare(pcm)
-    asound.snd_pcm_start(pcm)
+    if asound.snd_pcm_prepare(pcm) < 0:
+        asound.snd_pcm_close(pcm)
+        raise RuntimeError("prepare")
     return pcm
 
 
@@ -327,7 +328,7 @@ def _write_wav_atomic(out_wav, out_channels, out_rate, pcm_bytes):
         raise
 
 
-def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels=8):
+def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels=8, staged=False):
     asound = _load_asound()
     hw_rate = int(rate)
     hw_ch = max(1, int(hw_channels))
@@ -338,6 +339,12 @@ def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels
 
     pcm = _open_alsa_capture(asound, device, hw_rate, hw_ch)
     try:
+        if staged:
+            print("ready", flush=True)
+            if sys.stdin.readline() != "go\n":
+                raise RuntimeError("cancelled")
+        if asound.snd_pcm_start(pcm) < 0:
+            raise RuntimeError("start")
         total_hw_frames = max(2400, int(max_dur * hw_rate))
         chunk_frames = max(480, int(hw_rate * 0.05))
         bytes_per_frame = hw_ch * 2
@@ -348,6 +355,7 @@ def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels
         saw_nonzero = False
         zero_frames = 0
         max_zero_frames = int(hw_rate * 0.35)
+        pending = bytearray()
         calib_dbs = []
         floor_db = -45.0
         voiced_chunks = 0
@@ -390,7 +398,13 @@ def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels
             frames_read += got
 
             if use_early_vad and chunk_out:
-                db, pk = _fast_chunk_db_and_peak(chunk_out, out_channels)
+                # ALSA may deliver much less than 50 ms per nonblocking read.
+                pending.extend(chunk_out)
+                size = chunk_frames * out_channels * 2
+                if len(pending) < size:
+                    continue
+                db, pk = _fast_chunk_db_and_peak(pending[:size], out_channels)
+                del pending[:size]
                 if len(calib_dbs) < 4:
                     if db > -85.0:
                         calib_dbs.append(db)
@@ -406,7 +420,7 @@ def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels
                             floor_db = max(-65.0, min(-26.0, floor_db * 0.88 + db * 0.12))
                         if voiced_chunks >= 5:
                             post_quiet_chunks += 1
-                            if post_quiet_chunks >= 23 and frames_read >= int(hw_rate * 1.5):
+                            if post_quiet_chunks >= 17 and frames_read >= int(hw_rate * 1.5):
                                 break
 
         if not saw_nonzero or len(collected) < 1600:
@@ -431,4 +445,4 @@ def record_smartx_wav(device, out_wav, duration_sec=4.2, rate=24000, hw_channels
 
 
 if __name__=="__main__":
-    record_smartx_wav(sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]))
+    record_smartx_wav(sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), "--staged" in sys.argv)
